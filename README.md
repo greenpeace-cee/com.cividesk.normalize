@@ -6,7 +6,7 @@ This [CiviCRM](https://www.civicrm.org) extension normalizes contact data before
 
 What it normalizes:
 
-* **Names:** the first letter of each word in first, middle, last, nick, legal, organization and household names is capitalized. Words of individual names written in capitals are lowercased first, so `MÜLLER` becomes `Müller`. Particles such as "de" or "von" stay lowercase. Organization names keep their capitals, and legal forms such as LLC are capitalized.
+* **Names:** the first letter of each word in first, middle, last, nick, legal, organization and household names is capitalized. Words of individual names written in capitals are lowercased first, so `MÜLLER` becomes `Müller`. Roman numerals such as `III` and nick names keep their capitals. Particles such as "de" or "von" stay lowercase. Organization names keep their capitals, and legal forms such as LLC are capitalized.
 * **Phone numbers:** valid numbers are formatted in the international or national format. The phone type follows the number, so a mobile number gets the type "Mobile". A number that can be a landline or a mobile keeps the type "Phone" or "Mobile".
 * **Addresses:** street address and city can be written in capitals or with the first letter of each word capitalized. Postal codes of some countries are checked, and a message is shown when one has the wrong format. The address is saved anyway.
 

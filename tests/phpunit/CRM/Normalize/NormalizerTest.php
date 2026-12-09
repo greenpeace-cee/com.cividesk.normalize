@@ -25,6 +25,9 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
       'all capitals with Mc' => ['last_name', 'MCDONALD', 'McDonald'],
       'all capitals, short' => ['last_name', 'AL', 'Al'],
       'all capitals, particles' => ['last_name', 'VON DER LEYEN', 'von der Leyen'],
+      'Roman numeral kept' => ['last_name', 'SMITH III', 'Smith III'],
+      'Roman numerals II to X kept' => ['last_name', 'HENRY VIII, IX, X', 'Henry VIII, IX, X'],
+      'word starting like a numeral' => ['first_name', 'IVAN', 'Ivan'],
       'single capital letter kept' => ['middle_name', 'J.', 'J.'],
       'mixed case kept' => ['last_name', 'DiCaprio', 'DiCaprio'],
       'mixed case with capital Mc kept' => ['last_name', 'McDONALD', 'McDONALD'],
@@ -34,6 +37,7 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
       'invalid UTF-8 kept' => ['last_name', "m\xFCller", "M\xFCller"],
       'middle name' => ['middle_name', 'maria', 'Maria'],
       'nick name' => ['nick_name', 'smith-jones', 'Smith-Jones'],
+      'nick name in capitals kept' => ['nick_name', 'JJ', 'JJ'],
       'merge placeholder' => ['last_name', 'null', 'null'],
     ];
   }

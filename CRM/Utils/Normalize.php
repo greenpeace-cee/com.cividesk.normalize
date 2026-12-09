@@ -64,8 +64,9 @@ class CRM_Utils_Normalize {
   /**
    * Capitalizes the name fields of a contact as the settings ask for.
    *
-   * Individual names: words in capitals are lowercased, then the first letter
-   * of each word is capitalized, except for particles like "de" or "von":
+   * Individual names: words in capitals are lowercased, except in nick names
+   * and Roman numerals. Then the first letter of each word is capitalized,
+   * except for particles like "de" or "von":
    *   jean-pierre DE castignac => Jean-Pierre de Castignac
    *
    * Organization and household names keep their capitals. Legal forms in
@@ -117,7 +118,8 @@ class CRM_Utils_Normalize {
         if (empty($name) || ($name === "null")) {
           continue;
         }
-        if (($contact['contact_type'] ?? NULL) == 'Individual') {
+        // Nick names are often initials (JJ)
+        if (($contact['contact_type'] ?? NULL) == 'Individual' && $field !== 'nick_name') {
           $name = self::lowercaseCapitalWords($name);
         }
         foreach ($delimiters as $delimiter) {
@@ -184,11 +186,15 @@ class CRM_Utils_Normalize {
 
   /**
    * Lower-cases words written in capitals only, e.g. MÜLLER. Single letters
-   * (J.) and words in mixed case (McDonald) stay.
+   * (J.), Roman numerals II to X (Smith III) and words in mixed case
+   * (McDonald) stay.
    */
   private static function lowercaseCapitalWords(string $name): string {
     $result = preg_replace_callback('/\p{L}{2,}/u', function ($match) {
       $word = $match[0];
+      if (in_array($word, ['II', 'III', 'IV', 'VI', 'VII', 'VIII', 'IX'], TRUE)) {
+        return $word;
+      }
       return ($word === mb_strtoupper($word) && $word !== mb_strtolower($word)) ? mb_strtolower($word) : $word;
     }, $name);
     // NULL for invalid UTF-8: keep the name as it is

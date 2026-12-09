@@ -15,7 +15,7 @@ return [
     'html_type' => 'toggle',
     'default' => TRUE,
     'title' => E::ts('Capitalize names'),
-    'description' => E::ts('First letter of each word in first, middle, last, nick, legal, organization and household names. Words of individual names in capitals are lowercased first, so MÜLLER becomes Müller.'),
+    'description' => E::ts('First letter of each word in first, middle, last, nick, legal, organization and household names. Words of individual names in capitals are lowercased first, so MÜLLER becomes Müller. Roman numerals (III) and nick names keep their capitals.'),
     'is_domain' => 1,
     'is_contact' => 0,
     'settings_pages' => ['normalize' => ['weight' => 10]],
