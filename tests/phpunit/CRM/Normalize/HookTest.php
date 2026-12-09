@@ -1,0 +1,145 @@
+<?php
+
+use Civi\Api4\Address;
+use Civi\Api4\Contact;
+use Civi\Api4\Phone;
+use Civi\Test\TransactionalInterface;
+
+/**
+ * Normalization of contacts, phones and addresses when they are saved
+ * (hook_civicrm_pre).
+ *
+ * @group headless
+ */
+class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implements TransactionalInterface {
+
+  public function testIndividualNamesApi3(): void {
+    $id = $this->createIndividual(['first_name' => 'jean-pierre', 'middle_name' => 'maria', 'last_name' => 'DE castignac']);
+    $contact = civicrm_api3('Contact', 'getsingle', ['id' => $id, 'return' => ['first_name', 'middle_name', 'last_name']]);
+    $this->assertSame('Jean-Pierre', $contact['first_name']);
+    $this->assertSame('Maria', $contact['middle_name']);
+    $this->assertSame('de Castignac', $contact['last_name']);
+
+    civicrm_api3('Contact', 'create', ['id' => $id, 'last_name' => "o'brien"]);
+    $this->assertSame("O'Brien", civicrm_api3('Contact', 'getvalue', ['id' => $id, 'return' => 'last_name']));
+  }
+
+  public function testOrganizationNameApi4(): void {
+    $id = Contact::create(FALSE)
+      ->addValue('contact_type', 'Organization')
+      ->addValue('organization_name', 'frank and sons moving co')
+      ->execute()->single()['id'];
+    Contact::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('nick_name', 'frank and sons')
+      ->execute();
+    $contact = Contact::get(FALSE)
+      ->addSelect('organization_name', 'nick_name')
+      ->addWhere('id', '=', $id)
+      ->execute()->single();
+    $this->assertSame('Frank and Sons Moving Co.', $contact['organization_name']);
+    $this->assertSame('Frank and Sons', $contact['nick_name']);
+  }
+
+  public function testHouseholdName(): void {
+    $id = (int) civicrm_api3('Contact', 'create', ['contact_type' => 'Household', 'household_name' => 'familie huber'])['id'];
+    $this->assertSame('Familie Huber', civicrm_api3('Contact', 'getvalue', ['id' => $id, 'return' => 'household_name']));
+  }
+
+  public function testPhoneApi3(): void {
+    $contactId = $this->createIndividual();
+    $id = civicrm_api3('Phone', 'create', [
+      'contact_id' => $contactId,
+      'phone' => '0664 1234567',
+      'phone_type_id' => 'Phone',
+      'location_type_id' => 'Home',
+    ])['id'];
+    $phone = civicrm_api3('Phone', 'getsingle', ['id' => $id]);
+    $this->assertSame('+43 664 1234567', $phone['phone']);
+    $this->assertEquals(2, $phone['phone_type_id']);
+    $this->assertSame('436641234567', $phone['phone_numeric']);
+  }
+
+  public function testPhoneApi4(): void {
+    $contactId = $this->createIndividual();
+    $id = Phone::create(FALSE)
+      ->addValue('contact_id', $contactId)
+      ->addValue('phone', '01 5321234')
+      ->addValue('phone_type_id:name', 'Mobile')
+      ->execute()->single()['id'];
+    $phone = Phone::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
+    $this->assertSame('+43 1 5321234', $phone['phone']);
+    $this->assertEquals(1, $phone['phone_type_id']);
+  }
+
+  public function testInvalidPhoneIsSavedAsEntered(): void {
+    $contactId = $this->createIndividual();
+    $id = civicrm_api3('Phone', 'create', [
+      'contact_id' => $contactId,
+      'phone' => '436641234567',
+      'phone_type_id' => 'Phone',
+    ])['id'];
+    $phone = civicrm_api3('Phone', 'getsingle', ['id' => $id]);
+    $this->assertSame('436641234567', $phone['phone']);
+    $this->assertEquals(1, $phone['phone_type_id']);
+  }
+
+  public function testAddressWithInvalidPostalCode(): void {
+    $contactId = $this->createIndividual();
+    $this->popStatusMessages();
+    $id = civicrm_api3('Address', 'create', [
+      'contact_id' => $contactId,
+      'location_type_id' => 'Home',
+      'street_address' => 'hauptstraße 1',
+      'city' => 'wien',
+      'postal_code' => '1234',
+      'country_id' => self::AUSTRIA,
+    ])['id'];
+    $this->assertSame(['Invalid Zip Code format 1234'], $this->popStatusMessages());
+    $address = civicrm_api3('Address', 'getsingle', ['id' => $id]);
+    $this->assertSame('1234', $address['postal_code']);
+    $this->assertSame('hauptstraße 1', $address['street_address']);
+    $this->assertSame('wien', $address['city']);
+  }
+
+  public function testAddressCapsApi4(): void {
+    $this->setSettings(['address_CityCaps' => '1', 'address_StreetCaps' => '2']);
+    $contactId = $this->createIndividual();
+    $id = Address::create(FALSE)
+      ->addValue('contact_id', $contactId)
+      ->addValue('street_address', 'main st ne 5')
+      ->addValue('supplemental_address_1', 'top 3')
+      ->addValue('city', 'new york')
+      ->execute()->single()['id'];
+    $address = Address::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
+    $this->assertSame('Main St NE 5', $address['street_address']);
+    $this->assertSame('Top 3', $address['supplemental_address_1']);
+    $this->assertSame('NEW YORK', $address['city']);
+  }
+
+  /**
+   * Forms and profiles save contacts with their phones and addresses in one
+   * call.
+   */
+  public function testContactWithLocationBlocks(): void {
+    $this->popStatusMessages();
+    $params = [
+      'contact_type' => 'Individual',
+      'first_name' => 'anna',
+      'last_name' => 'huber',
+      'phone' => [
+        1 => ['phone' => '0664 1234567', 'phone_type_id' => 1, 'location_type_id' => 1, 'is_primary' => 1],
+      ],
+      'address' => [
+        1 => ['street_address' => 'Hauptstraße 1', 'postal_code' => '1234', 'country_id' => self::AUSTRIA, 'location_type_id' => 1, 'is_primary' => 1],
+      ],
+    ];
+    $contact = CRM_Contact_BAO_Contact::create($params);
+    $this->assertSame('Anna', civicrm_api3('Contact', 'getvalue', ['id' => $contact->id, 'return' => 'first_name']));
+    $phone = civicrm_api3('Phone', 'getsingle', ['contact_id' => $contact->id]);
+    $this->assertSame('+43 664 1234567', $phone['phone']);
+    $this->assertEquals(2, $phone['phone_type_id']);
+    $this->assertContains('Invalid Zip Code format 1234', $this->popStatusMessages());
+  }
+
+}
