@@ -39,6 +39,19 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $this->assertSame("O'Brien", civicrm_api3('Contact', 'getvalue', ['id' => $id, 'return' => 'last_name']));
   }
 
+  /**
+   * Updates of an individual's names get the rules for individuals, also when
+   * they don't pass the contact type.
+   */
+  public function testIndividualNameUpdateApi4(): void {
+    $id = $this->createIndividual();
+    Contact::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('last_name', 'VON DER LEYEN')
+      ->execute();
+    $this->assertSame('von der Leyen', Contact::get(FALSE)->addWhere('id', '=', $id)->execute()->single()['last_name']);
+  }
+
   public function testOrganizationNameApi4(): void {
     $id = Contact::create(FALSE)
       ->addValue('contact_type', 'Organization')

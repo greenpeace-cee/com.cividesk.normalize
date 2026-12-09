@@ -116,7 +116,9 @@ class CRM_Utils_Normalize {
         if (empty($name) || ($name === "null")) {
           continue;
         }
-        ///$name = mb_convert_case($name, MB_CASE_TITLE, "UTF-8");
+        if (CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
+          $name = self::lowercaseCapitalWords($name);
+        }
         foreach ($delimiters as $delimiter) {
           $words = explode($delimiter, $name);
           $newWords = array();
@@ -124,31 +126,31 @@ class CRM_Utils_Normalize {
             if ( CRM_Utils_Array::value('contact_type', $contact) == 'Organization') {
               // Capitalize organization statuses
               // in_array is case sensitive, lower case the $word
-              if ( in_array(str_replace(array('.'), '', strtolower($word)), $orgstatus) ) {
-                $word = strtoupper($word);
-              } else if ( in_array(str_replace(array('.'), '', strtolower($word)), $orgstatusSpecial) ) {
+              if ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatus) ) {
+                $word = mb_strtoupper($word);
+              } else if ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatusSpecial) ) {
                 // special status only need first letter to be capitalize
-                $word = str_replace(array('.'), '', strtolower($word)) . '.';
-              } else if (in_array(strtolower($word), $orgHandles)) {
+                $word = str_replace(array('.'), '', mb_strtolower($word)) . '.';
+              } else if (in_array(mb_strtolower($word), $orgHandles)) {
                 // lower case few matching word for Organization contact
-                $word = strtolower($word);
+                $word = mb_strtolower($word);
               }
             } elseif ( CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
               // lower case few matching word for individual contact
-              if (in_array(strtolower($word), $handles)) {
-                $word = strtolower($word);
+              if (in_array(mb_strtolower($word), $handles)) {
+                $word = mb_strtolower($word);
               }
             }
             if (!in_array($word, $handles) && !in_array($word, $orgHandles)) {
-              $word = ucfirst($word);
+              $word = self::upperFirst($word);
             }
             array_push($newWords, $word);
           }
           $name = join($delimiter, $newWords);
           if (CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
             // if name is matching handles, then normalize it
-            if (in_array(strtolower($name), $handles)) {
-              $name = ucwords(strtolower($name));
+            if (in_array(mb_strtolower($name), $handles)) {
+              $name = self::upperFirst(mb_strtolower($name));
             }
           }
         }
@@ -160,10 +162,33 @@ class CRM_Utils_Normalize {
       if ((CRM_Utils_Array::value('contact_type', $contact) == 'Organization')
         && CRM_Utils_Array::value('organization_name', $contact)
       ) {
-        $contact['organization_name'] = strtoupper($contact['organization_name']);
+        $contact['organization_name'] = mb_strtoupper($contact['organization_name']);
       }
     }
     return TRUE;
+  }
+
+  /**
+   * Upper-cases the first letter of a word (multibyte-safe).
+   */
+  private static function upperFirst(string $word): string {
+    if (!mb_check_encoding($word, 'UTF-8')) {
+      return ucfirst($word);
+    }
+    return mb_strtoupper(mb_substr($word, 0, 1)) . mb_substr($word, 1);
+  }
+
+  /**
+   * Lower-cases words written in capitals only, e.g. MÜLLER. Single letters
+   * (J.) and words in mixed case (McDonald) stay.
+   */
+  private static function lowercaseCapitalWords(string $name): string {
+    $result = preg_replace_callback('/\p{L}{2,}/u', function ($match) {
+      $word = $match[0];
+      return ($word === mb_strtoupper($word) && $word !== mb_strtolower($word)) ? mb_strtolower($word) : $word;
+    }, $name);
+    // NULL for invalid UTF-8: keep the name as it is
+    return $result ?? $name;
   }
 
   /**
