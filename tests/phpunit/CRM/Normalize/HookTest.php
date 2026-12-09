@@ -3,6 +3,7 @@
 use Civi\Api4\Address;
 use Civi\Api4\Contact;
 use Civi\Api4\Phone;
+use Civi\Core\Event\PreEvent;
 use Civi\Test\TransactionalInterface;
 
 /**
@@ -12,6 +13,20 @@ use Civi\Test\TransactionalInterface;
  * @group headless
  */
 class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implements TransactionalInterface {
+
+  /**
+   * Listeners added by a test, removed in tearDown()
+   *
+   * @var callable[]
+   */
+  private $listeners = [];
+
+  public function tearDown(): void {
+    foreach ($this->listeners as $listener) {
+      \Civi::dispatcher()->removeListener('hook_civicrm_pre', $listener);
+    }
+    parent::tearDown();
+  }
 
   public function testIndividualNamesApi3(): void {
     $id = $this->createIndividual(['first_name' => 'jean-pierre', 'middle_name' => 'maria', 'last_name' => 'DE castignac']);
@@ -127,9 +142,29 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     ];
     foreach ($records as $entity => $params) {
       $original = $params;
-      normalize_civicrm_pre('delete', $entity, 1, $params);
+      CRM_Utils_Hook::pre('delete', $entity, 1, $params);
       $this->assertSame($original, $params, $entity);
     }
+  }
+
+  /**
+   * Listeners at the default priority and functional hook_civicrm_pre
+   * implementations (priority -100) get the normalized values, whatever the
+   * order of the extensions.
+   */
+  public function testOtherPreListenersSeeNormalizedValues(): void {
+    $seen = [];
+    foreach ([0, -100] as $priority) {
+      $listener = function (PreEvent $event) use (&$seen, $priority) {
+        if ($event->entity === 'Individual') {
+          $seen[$priority] = $event->params['first_name'] ?? NULL;
+        }
+      };
+      $this->listeners[] = $listener;
+      \Civi::dispatcher()->addListener('hook_civicrm_pre', $listener, $priority);
+    }
+    $this->createIndividual(['first_name' => 'anna']);
+    $this->assertSame([0 => 'Anna', -100 => 'Anna'], $seen);
   }
 
   public function testAddressWithInvalidPostalCode(): void {

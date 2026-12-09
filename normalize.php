@@ -51,27 +51,3 @@ function normalize_civicrm_navigationMenu( &$params ) {
     'permission' => 'administer CiviCRM',
   ));
 }
-
-/**
- * Implementation of hook_civicrm_pre
- */
-function normalize_civicrm_pre($op, $objectName, $objectId, &$objectRef) {
-  if (!in_array($op, ['create', 'edit'], TRUE)) {
-    return;
-  }
-  switch ($objectName) {
-    case 'Individual':
-    case 'Organization':
-    case 'Household':
-      CRM_Utils_Normalize::singleton()->normalize_contact($objectRef);
-      break;
-
-    case 'Phone':
-      CRM_Utils_Normalize::singleton()->normalize_phone($objectRef);
-      break;
-
-    case 'Address':
-      CRM_Utils_Normalize::singleton()->normalize_address($objectRef);
-      break;
-  }
-}
