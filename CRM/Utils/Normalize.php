@@ -403,14 +403,14 @@ class CRM_Utils_Normalize {
    * @param int $fromContactId
    * @param int $toContactId
    * @param bool $dryRun
-   *   Only return the changes
-   * @return array[]
-   *   One entry per changed field: contact_id, entity, id, field, old, new
+   *   Only collect the changes
+   * @param array[] $changes
+   *   Gets one entry per changed field (contact_id, entity, id, field, old,
+   *   new) as it is saved, so it is complete up to an error.
    */
-  public static function processNormalization(int $fromContactId, int $toContactId, bool $dryRun = FALSE): array {
+  public static function processNormalization(int $fromContactId, int $toContactId, bool $dryRun, array &$changes): void {
     $normalizer = self::singleton();
     $range = [$fromContactId, $toContactId];
-    $changes = [];
 
     $contacts = \Civi\Api4\Contact::get(FALSE)
       ->setSelect(array_merge(['id', 'contact_type'], $normalizer->getNameFields()))
@@ -448,17 +448,10 @@ class CRM_Utils_Normalize {
       $normalizer->normalize_address($normalized);
       self::saveChanges('Address', $address['contact_id'], $address, $normalized, $dryRun, $changes);
     }
-
-    // Sorted by contact, then contacts before phones before addresses
-    $order = array_flip(['Contact', 'Phone', 'Address']);
-    usort($changes, function ($a, $b) use ($order) {
-      return [$a['contact_id'], $order[$a['entity']]] <=> [$b['contact_id'], $order[$b['entity']]];
-    });
-    return $changes;
   }
 
   /**
-   * Records the changed fields of a record and saves them.
+   * Saves the changed fields of a record and records them.
    *
    * @param string $entity
    * @param int $contactId
@@ -468,21 +461,11 @@ class CRM_Utils_Normalize {
    * @param array $changes
    */
   private static function saveChanges(string $entity, int $contactId, array $old, array $new, bool $dryRun, array &$changes): void {
-    $values = [];
-    foreach ($new as $field => $value) {
-      if (($old[$field] ?? NULL) !== $value) {
-        $values[$field] = $value;
-        $changes[] = [
-          'contact_id' => $contactId,
-          'entity' => $entity,
-          'id' => $old['id'],
-          'field' => $field,
-          'old' => $old[$field] ?? NULL,
-          'new' => $value,
-        ];
-      }
+    $values = array_filter($new, fn($value, $field) => $old[$field] !== $value, ARRAY_FILTER_USE_BOTH);
+    if (!$values) {
+      return;
     }
-    if ($values && !$dryRun) {
+    if (!$dryRun) {
       $params = [
         'checkPermissions' => FALSE,
         'where' => [['id', '=', $old['id']]],
@@ -493,6 +476,16 @@ class CRM_Utils_Normalize {
         $params['fixAddress'] = FALSE;
       }
       civicrm_api4($entity, 'update', $params);
+    }
+    foreach ($values as $field => $value) {
+      $changes[] = [
+        'contact_id' => $contactId,
+        'entity' => $entity,
+        'id' => $old['id'],
+        'field' => $field,
+        'old' => $old[$field],
+        'new' => $value,
+      ];
     }
   }
 

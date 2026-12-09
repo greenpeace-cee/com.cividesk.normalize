@@ -182,6 +182,34 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase impleme
     $this->assertSame([], CRM_Normalize_Test_RecordingGeocoder::$addresses);
   }
 
+  /**
+   * The error result lists the changes saved before the error.
+   */
+  public function testNormalizeRangeError(): void {
+    [$firstId] = $this->createUnnormalizedContact();
+    [$secondId] = $this->createUnnormalizedContact();
+    $listener = function (\Civi\Core\Event\PreEvent $event) use ($secondId) {
+      if ($event->action === 'edit' && $event->entity === 'Individual' && $event->id == $secondId) {
+        throw new CRM_Core_Exception('Test error', 'test_code');
+      }
+    };
+    \Civi::dispatcher()->addListener('hook_civicrm_pre', $listener);
+    try {
+      civicrm_api3('Contact', 'normalizerange', ['from_contact_id' => $firstId, 'to_contact_id' => $secondId, 'batch_size' => 1]);
+      $this->fail('Contact.normalizerange should fail');
+    }
+    catch (CRM_Core_Exception $e) {
+      $this->assertSame('Test error', $e->getMessage());
+      $this->assertSame('test_code', $e->getErrorCode());
+      $this->assertSame([$firstId], array_unique(array_column($e->getExtraParams()['values'], 'contact_id')));
+      $this->assertCount(4, $e->getExtraParams()['values']);
+    }
+    finally {
+      \Civi::dispatcher()->removeListener('hook_civicrm_pre', $listener);
+    }
+    $this->assertSame('Anna', Contact::get(FALSE)->addWhere('id', '=', $firstId)->execute()->single()['first_name']);
+  }
+
   public function testNormalizeRangeRejectsReversedRange(): void {
     $this->expectException(CRM_Core_Exception::class);
     $this->expectExceptionMessage("To Contact Id can't be less than From Contact Id!");
