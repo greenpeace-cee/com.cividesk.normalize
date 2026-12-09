@@ -14,7 +14,7 @@ use Civi\Test\HeadlessInterface;
 abstract class CRM_Normalize_Test_NormalizeTestCase extends \PHPUnit\Framework\TestCase implements HeadlessInterface {
 
   /**
-   * The setting defaults, stored as the old settings form did.
+   * The setting defaults.
    */
   protected const DEFAULT_SETTINGS = [
     'contact_FullFirst' => '1',

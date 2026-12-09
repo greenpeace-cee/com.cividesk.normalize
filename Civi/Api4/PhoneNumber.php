@@ -36,7 +36,7 @@ class PhoneNumber extends Generic\AbstractEntity {
         ['name' => 'national', 'data_type' => 'String', 'description' => 'National format, e.g. 0664 1234567'],
         ['name' => 'number_type', 'data_type' => 'String', 'description' => 'libphonenumber number type, e.g. MOBILE or FIXED_LINE'],
         ['name' => 'phone_type_id', 'data_type' => 'Integer', 'description' => 'CiviCRM phone type for the number type, if there is one'],
-        ['name' => 'normalized', 'data_type' => 'String', 'description' => 'The number as a save would store it with the current settings'],
+        ['name' => 'normalized', 'data_type' => 'String', 'description' => 'The number as a save would store it with the current settings, with the region as the default country'],
       ];
     }))->setCheckPermissions($checkPermissions);
   }

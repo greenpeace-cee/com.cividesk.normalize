@@ -23,6 +23,7 @@ use libphonenumber\PhoneNumberUtil;
 use libphonenumber\PhoneNumberFormat;
 use libphonenumber\PhoneNumberType;
 use libphonenumber\NumberParseException;
+use CRM_Normalize_ExtensionUtil as E;
 
 class CRM_Utils_Normalize {
   private static $_singleton = NULL;
@@ -61,22 +62,18 @@ class CRM_Utils_Normalize {
   }
 
   /**
-   * Normalizes a name according to International rules - as much as we can
+   * Capitalizes the name fields of a contact as the settings ask for.
    *
-   * For Individual names:
-   * - put all in lowercase, then capitalize first letter of each word (with exceptions)
-   * - examples:
+   * Individual names: words in capitals are lowercased, then the first letter
+   * of each word is capitalized, except for particles like "de" or "von":
    *   jean-pierre DE castignac => Jean-Pierre de Castignac
    *
-   * For Organization names:
-   * - capitalize all characters before dots & know organization statuses
-   * - examples:
-   *   IT bliss, l.l.c. => IT Bliss, L.L.C.
-   *   IT bliss, LLC    => IT Bliss, LLC
-   *   frank and sons moving co => Frank and Sons Moving CO
+   * Organization and household names keep their capitals. Legal forms in
+   * organization names are capitalized (llc => LLC, inc => Inc.):
+   *   frank and sons moving llc => Frank and Sons Moving LLC
    *
-   * @param $contact
-   *   Name that needs to be normalized
+   * @param array $contact
+   *   Contact values with contact_type
    */
   public function normalize_contact(&$contact) {
     $handles = [
@@ -216,7 +213,7 @@ class CRM_Utils_Normalize {
     $input = $phone['phone'] ?? NULL;
     if (empty($input)) {
       return FALSE;
-    } // Should not be empty
+    }
 
     $region = $this->getRegion();
     $phoneUtil = PhoneNumberUtil::getInstance();
@@ -281,8 +278,7 @@ class CRM_Utils_Normalize {
   /**
    * Maps a libphonenumber number type to a CiviCRM phone type.
    *
-   * @param int $phoneNumberType
-   *   A \libphonenumber\PhoneNumberType constant
+   * @param \libphonenumber\PhoneNumberType $phoneNumberType
    * @param int|string|null $civiPhoneType
    *   The phone type the phone has now
    * @return int|false
@@ -346,7 +342,7 @@ class CRM_Utils_Normalize {
     $directionals = [
       'ne', 'nw', 'se', 'sw',
     ];
-    if ($value = $this->_settings['address_CityCaps'] ?? NULL) {
+    if ($value = $this->_settings['address_CityCaps']) {
       $city = $address['city'] ?? NULL;
       if ($value == 1 && $city) {
         $address['city'] = strtoupper($city);
@@ -355,7 +351,7 @@ class CRM_Utils_Normalize {
         $address['city'] = ucwords(strtolower($city));
       }
     }
-    if ($value = $this->_settings['address_StreetCaps'] ?? NULL) {
+    if ($value = $this->_settings['address_StreetCaps']) {
       foreach (['street_address', 'supplemental_address_1', 'supplemental_address_2'] as $name) {
         $addressValue = $address[$name] ?? NULL;
         if ($value == 1 && $addressValue) {
@@ -367,9 +363,7 @@ class CRM_Utils_Normalize {
           foreach ($directionals as $d) {
             $patterns[] = "/\\b$d\\b/i";
           }
-          $address[$name] = preg_replace_callback($patterns, function($matches){return strtoupper($matches[0]);
-
-          }, $address[$name]);
+          $address[$name] = preg_replace_callback($patterns, fn($matches) => strtoupper($matches[0]), $address[$name]);
         }
       }
     }
@@ -379,7 +373,7 @@ class CRM_Utils_Normalize {
         $codes = CRM_Core_PseudoConstant::countryIsoCode();
         if ($regex = $zip_formats[$codes[$cid] ?? ''] ?? NULL) {
           if (!preg_match($regex, $zip, $matches)) {
-            CRM_Core_Session::setStatus(ts('Invalid Zip Code format %1', [1 => $zip]));
+            CRM_Core_Session::setStatus(E::ts('Invalid Zip Code format %1', [1 => $zip]));
           }
         }
       }

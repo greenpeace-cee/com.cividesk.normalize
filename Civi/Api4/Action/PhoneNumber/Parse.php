@@ -52,7 +52,7 @@ class Parse extends AbstractAction {
     ];
     $phoneUtil = PhoneNumberUtil::getInstance();
     try {
-      $number = $phoneUtil->parse((string) $this->phone, $region);
+      $number = $phoneUtil->parse($this->phone, $region);
     }
     catch (NumberParseException $e) {
       $result[] = $row;
