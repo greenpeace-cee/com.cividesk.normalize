@@ -29,8 +29,6 @@ class CRM_Utils_Normalize {
   private $_settings;
   private $_country;
   private $_nameFields;
-  private $_phoneFields;
-  private $_addressFields;
 
 
   static function singleton() {
@@ -49,8 +47,6 @@ class CRM_Utils_Normalize {
     $this->_country = CRM_Core_BAO_Country::defaultContactCountry();
 
     $this->_nameFields = array('first_name', 'middle_name', 'last_name', 'organization_name', 'household_name', 'legal_name', 'nick_name');
-    $this->_phoneFields = array('phone');
-    $this->_addressFields = array('city', 'postal_code');
   }
 
   /**
@@ -109,21 +105,21 @@ class CRM_Utils_Normalize {
 
     $delimiters = array( "-", ".", "D'", "O'", "Mc", " ",);
 
-    if (CRM_Utils_Array::value('contact_FullFirst', $this->_settings)) {
+    if (!empty($this->_settings['contact_FullFirst'])) {
       foreach ($this->_nameFields as $field) {
-        $name = CRM_Utils_Array::value($field, $contact);
+        $name = $contact[$field] ?? NULL;
         //Handle null value during Contact Merge
         if (empty($name) || ($name === "null")) {
           continue;
         }
-        if (CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
+        if (($contact['contact_type'] ?? NULL) == 'Individual') {
           $name = self::lowercaseCapitalWords($name);
         }
         foreach ($delimiters as $delimiter) {
           $words = explode($delimiter, $name);
           $newWords = array();
           foreach ($words as $word) {
-            if ( CRM_Utils_Array::value('contact_type', $contact) == 'Organization') {
+            if ( ($contact['contact_type'] ?? NULL) == 'Organization') {
               // Capitalize organization statuses
               // in_array is case sensitive, lower case the $word
               if ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatus) ) {
@@ -135,7 +131,7 @@ class CRM_Utils_Normalize {
                 // lower case few matching word for Organization contact
                 $word = mb_strtolower($word);
               }
-            } elseif ( CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
+            } elseif ( ($contact['contact_type'] ?? NULL) == 'Individual') {
               // lower case few matching word for individual contact
               if (in_array(mb_strtolower($word), $handles)) {
                 $word = mb_strtolower($word);
@@ -147,7 +143,7 @@ class CRM_Utils_Normalize {
             array_push($newWords, $word);
           }
           $name = join($delimiter, $newWords);
-          if (CRM_Utils_Array::value('contact_type', $contact) == 'Individual') {
+          if (($contact['contact_type'] ?? NULL) == 'Individual') {
             // if name is matching handles, then normalize it
             if (in_array(mb_strtolower($name), $handles)) {
               $name = self::upperFirst(mb_strtolower($name));
@@ -158,9 +154,9 @@ class CRM_Utils_Normalize {
 
       }
     }
-    if (CRM_Utils_Array::value('contact_OrgCaps', $this->_settings)) {
-      if ((CRM_Utils_Array::value('contact_type', $contact) == 'Organization')
-        && CRM_Utils_Array::value('organization_name', $contact)
+    if (!empty($this->_settings['contact_OrgCaps'])) {
+      if ((($contact['contact_type'] ?? NULL) == 'Organization')
+        && !empty($contact['organization_name'])
       ) {
         $contact['organization_name'] = mb_strtoupper($contact['organization_name']);
       }
@@ -336,17 +332,17 @@ class CRM_Utils_Normalize {
     $directionals = array(
       'ne', 'nw', 'se', 'sw',
     );
-    if ($value = CRM_Utils_Array::value('address_CityCaps', $this->_settings)) {
-      $city = CRM_Utils_Array::value('city', $address);
+    if ($value = $this->_settings['address_CityCaps'] ?? NULL) {
+      $city = $address['city'] ?? NULL;
       if ($value == 1 && $city) {
         $address['city'] = strtoupper($city);
       } elseif($value == 2 && $city) {
         $address['city'] = ucwords(strtolower($city));
       }
     }
-    if ($value = CRM_Utils_Array::value('address_StreetCaps', $this->_settings)) {
+    if ($value = $this->_settings['address_StreetCaps'] ?? NULL) {
       foreach( array('street_address','supplemental_address_1', 'supplemental_address_2') as $name) {
-        $addressValue = CRM_Utils_Array::value($name, $address);
+        $addressValue = $address[$name] ?? NULL;
         if ($value == 1 && $addressValue) {
           $address[$name] = strtoupper($addressValue);
         } elseif($value == 2 && $addressValue) {
@@ -359,11 +355,11 @@ class CRM_Utils_Normalize {
         }
       }
     }
-    if (CRM_Utils_Array::value('address_Zip', $this->_settings)) {
-      if (($zip = CRM_Utils_Array::value('postal_code', $address))
-        && ($cid = CRM_Utils_Array::value('country_id', $address))) {
+    if (!empty($this->_settings['address_Zip'])) {
+      if (($zip = $address['postal_code'] ?? NULL)
+        && ($cid = $address['country_id'] ?? NULL)) {
         $codes = CRM_Core_PseudoConstant::countryIsoCode();
-        if ($regex = CRM_Utils_Array::value($codes[$cid], $zip_formats)) {
+        if ($regex = $zip_formats[$codes[$cid] ?? ''] ?? NULL) {
           if (!preg_match($regex, $zip, $matches)) {
             CRM_Core_Session::setStatus(ts('Invalid Zip Code format %1', array(1 => $zip)));
           }
@@ -376,14 +372,6 @@ class CRM_Utils_Normalize {
 
   function getNameFields() {
     return $this->_nameFields;
-  }
-
-  function getAddressFields() {
-    return $this->_addressFields;
-  }
-
-  function getPhoneFields() {
-    return $this->_phoneFields;
   }
 
   /**
