@@ -148,6 +148,25 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $this->assertSame('NEW YORK', $address['city']);
   }
 
+  public function testAddressUpdateKeepsStreetLines(): void {
+    $this->setSettings(['address_StreetCaps' => '2']);
+    $contactId = $this->createIndividual();
+    $id = Address::create(FALSE)
+      ->addValue('contact_id', $contactId)
+      ->addValue('street_address', 'main st 1')
+      ->addValue('supplemental_address_1', 'top 3')
+      ->addValue('city', 'Wien')
+      ->execute()->single()['id'];
+    Address::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('city', 'Graz')
+      ->execute();
+    $address = Address::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
+    $this->assertSame('Main St 1', $address['street_address']);
+    $this->assertSame('Top 3', $address['supplemental_address_1']);
+    $this->assertSame('Graz', $address['city']);
+  }
+
   /**
    * Forms and profiles save contacts with their phones and addresses in one
    * call.

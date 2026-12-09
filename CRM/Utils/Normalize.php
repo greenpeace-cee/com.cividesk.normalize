@@ -299,7 +299,7 @@ class CRM_Utils_Normalize {
         $addressValue = CRM_Utils_Array::value($name, $address);
         if ($value == 1 && $addressValue) {
           $address[$name] = strtoupper($addressValue);
-        } elseif($value == 2 && $name) {
+        } elseif($value == 2 && $addressValue) {
           $address[$name] = ucwords(strtolower($addressValue));
           $patterns = array();
           foreach ($directionals as $d) {

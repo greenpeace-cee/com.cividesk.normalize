@@ -245,6 +245,16 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     $this->assertSame($expected, $address);
   }
 
+  /**
+   * Fields that are not saved stay out of the address.
+   */
+  public function testAddressCapsOnlyChangeGivenFields(): void {
+    $this->setSettings(['address_CityCaps' => '2', 'address_StreetCaps' => '2']);
+    $address = ['city' => 'wien'];
+    (new CRM_Utils_Normalize())->normalize_address($address);
+    $this->assertSame(['city' => 'Wien'], $address);
+  }
+
   public static function postalCodeProvider(): array {
     return [
       'valid Austrian' => [self::AUSTRIA, '1010', FALSE],
