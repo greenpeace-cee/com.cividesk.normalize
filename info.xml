@@ -20,7 +20,7 @@
   <smarty_compatibility>
     <ver>5</ver>
   </smarty_compatibility>
-  <comments>This module is very configurable - choose which data you want to normalize and how! Settings are accessed from the 'Administer / Customize Data and Screens / Cividesk Normalize' menu.</comments>
+  <comments>This module is very configurable - choose which data you want to normalize and how! Settings are on the page 'Administer / System Settings / Cividesk Normalize Settings'.</comments>
   <civix>
     <namespace>CRM/Normalize</namespace>
     <format>26.10.3</format>
