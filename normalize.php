@@ -55,14 +55,23 @@ function normalize_civicrm_navigationMenu( &$params ) {
 /**
  * Implementation of hook_civicrm_pre
  */
-function normalize_civicrm_pre( $op, $objectName, $objectId, &$objectRef ) {
-  $normalize = CRM_Utils_Normalize::singleton();
+function normalize_civicrm_pre($op, $objectName, $objectId, &$objectRef) {
+  if (!in_array($op, ['create', 'edit'], TRUE)) {
+    return;
+  }
+  switch ($objectName) {
+    case 'Individual':
+    case 'Organization':
+    case 'Household':
+      CRM_Utils_Normalize::singleton()->normalize_contact($objectRef);
+      break;
 
-  if (in_array($objectName, array('Individual','Organization','Household'))) {
-    $normalize->normalize_contact($objectRef);
-  } elseif ($objectName == 'Phone') {
-    $normalize->normalize_phone($objectRef);
-  } elseif ($objectName == 'Address') {
-    $normalize->normalize_address($objectRef);
+    case 'Phone':
+      CRM_Utils_Normalize::singleton()->normalize_phone($objectRef);
+      break;
+
+    case 'Address':
+      CRM_Utils_Normalize::singleton()->normalize_address($objectRef);
+      break;
   }
 }

@@ -115,6 +115,23 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $this->assertCount(0, Phone::get(FALSE)->addWhere('id', '=', $id)->execute());
   }
 
+  /**
+   * Deletes are left alone, whatever the parameters contain.
+   */
+  public function testDeleteIsNotNormalized(): void {
+    $this->setSettings(['address_CityCaps' => '1']);
+    $records = [
+      'Individual' => ['id' => 1, 'contact_type' => 'Individual', 'first_name' => 'anna'],
+      'Phone' => ['id' => 1, 'phone' => '0664 1234567', 'phone_type_id' => 1],
+      'Address' => ['id' => 1, 'city' => 'wien'],
+    ];
+    foreach ($records as $entity => $params) {
+      $original = $params;
+      normalize_civicrm_pre('delete', $entity, 1, $params);
+      $this->assertSame($original, $params, $entity);
+    }
+  }
+
   public function testAddressWithInvalidPostalCode(): void {
     $contactId = $this->createIndividual();
     $this->popStatusMessages();
