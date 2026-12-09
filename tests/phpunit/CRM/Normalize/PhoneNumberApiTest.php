@@ -67,6 +67,12 @@ class CRM_Normalize_PhoneNumberApiTest extends CRM_Normalize_Test_NormalizeTestC
     ], PhoneNumber::parse(FALSE)->setPhone($phone)->execute()->single());
   }
 
+  public function testUnknownRegion(): void {
+    $this->expectException(CRM_Core_Exception::class);
+    $this->expectExceptionMessage('Unknown region: XX');
+    PhoneNumber::parse(FALSE)->setPhone('+43 664 1234567')->setRegion('XX')->execute();
+  }
+
   /**
    * "normalized" is what a save stores.
    */

@@ -36,6 +36,9 @@ class Parse extends AbstractAction {
   public function _run(Result $result) {
     $normalizer = \CRM_Utils_Normalize::singleton();
     $region = $this->region ? strtoupper($this->region) : $normalizer->getRegion();
+    if (!in_array($region, PhoneNumberUtil::getInstance()->getSupportedRegions(), TRUE)) {
+      throw new \CRM_Core_Exception('Unknown region: ' . $region . ($this->region ? '' : ' (default country)'));
+    }
     $row = [
       'phone' => $this->phone,
       'region' => $region,
