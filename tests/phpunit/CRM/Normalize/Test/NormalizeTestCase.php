@@ -64,7 +64,6 @@ abstract class CRM_Normalize_Test_NormalizeTestCase extends \PHPUnit\Framework\T
     if ($this->superglobals !== NULL) {
       [$_GET, $_POST, $_REQUEST, $_SERVER] = $this->superglobals;
     }
-    unset($_SESSION['queueRunners']);
     CRM_Core_Session::singleton()->getStatus(TRUE);
     CRM_Core_Config::singleton()->userPermissionClass->permissions = NULL;
     CRM_Core_Session::singleton()->set('userID', NULL);

@@ -22,11 +22,6 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
   protected $_settings;
   protected $_country;
 
-  const QUEUE_NAME = 'normalize-contact';
-  const END_URL    = 'civicrm/admin/setting/normalize';
-  const END_PARAMS = 'state=done';
-  const LOG_FILE = 'normalise_contacts.csv';
-
   function preProcess() {
     // Needs to be here as from is build before default values are set
     $this->_settings = CRM_Utils_Normalize::getSettings();
@@ -35,23 +30,6 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
     // Get the default country information for phone/zip formatting
     $this->_country = CRM_Core_BAO_Country::defaultContactCountry();
 
-    // If we requested a log file download
-    $download = CRM_Utils_Request::retrieve('download', 'String', CRM_Core_DAO::$_nullObject, FALSE, 'tmp', 'GET');
-    if ($download == '1') {
-      CRM_Utils_Normalize::downloadLogFile(self::LOG_FILE);
-      return;
-    }
-
-    $state = CRM_Utils_Request::retrieve('state', 'String', CRM_Core_DAO::$_nullObject, FALSE, 'tmp', 'GET');
-    $this->assign('normalizationDone', $state == 'done');
-    $this->assign('stats', $state == 'done' ? $this->_settings['normalization_stats'] : NULL);
-    $this->assign('normalizeLog', 0);
-    $log = CRM_Utils_Request::retrieve('log', 'String', CRM_Core_DAO::$_nullObject, FALSE, 'tmp', 'GET');
-    if ($log == '1') {
-      if (CRM_Utils_Normalize::logFileExists(self::LOG_FILE)) {
-        $this->assign('normalizeLog', 1);
-      }
-    }
   }
 
   /**
@@ -101,19 +79,6 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
       ts('Normalize zip codes and flag incorrect entries')
     );
 
-    //added these element to process normalization.
-    $this->addElement('text', "to_contact_id", ts("To Contact ID"));
-    $this->addElement('text', "from_contact_id", ts("From Contact ID"));
-    $this->addElement('text', "batch_size", ts("Batch Size..."));
-    $this->add('checkbox',
-      'dry_run',
-      ts('Dry Run (Don\'t actually make any changes)')
-    );
-    $this->add('checkbox',
-      'log_file',
-      ts('Create Log File of changes')
-    );
-    $this->addFormRule(array('CRM_Admin_Form_Setting_Normalize', 'formRule'));
     
     
     $this->addButtons(array(
@@ -134,34 +99,6 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
     return $defaults;
   }
 
-  static function formRule($fields) {
-    $errors = array();
-    //validate data when user click on perform normalization.
-    if (isset($fields['_qf_Normalize_submit']) && $fields['_qf_Normalize_submit'] == 'Perform Normalization') {
-      //validate from contact id.
-      if (empty($fields['to_contact_id'])) {
-        $errors['to_contact_id'] = ts("Please enter last contact id.");
-      }
-      //validate from contact id.
-      if (empty($fields['from_contact_id'])) {
-        $errors['from_contact_id'] = ts("Please enter start contact id.");
-      }
-      if (empty($fields['batch_size'])) {
-        $errors['batch_size'] = ts("Please enter Batch Size.");
-      }
-      foreach (['from_contact_id', 'to_contact_id', 'batch_size'] as $field) {
-        if (empty($errors[$field]) && !CRM_Utils_Rule::positiveInteger($fields[$field])) {
-          $errors[$field] = ts('Please enter a positive whole number.');
-        }
-      }
-      if (empty($errors) && $fields['from_contact_id'] > $fields['to_contact_id']) {
-        $errors['to_contact_id'] = ts("The last contact ID can't be less than the start contact ID.");
-      }
-    }
-
-    return empty($errors) ? TRUE : $errors;
-  }
-
   /**
    * Function to process the form
    *
@@ -172,32 +109,6 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
     // store the submitted values in an array
     $params = $this->exportValues();
 
-    if (isset($params['_qf_Normalize_submit']) && $params['_qf_Normalize_submit'] == 'Perform Normalization') {
-      $fromContactId = $params['from_contact_id'];
-      $toContactId = $params['to_contact_id'];
-      $batchSize = $params['batch_size'];
-      $dryRun = FALSE;
-      if (!empty($params['dry_run'])) {
-        $dryRun = TRUE;
-      }
-      $logFile = NULL;
-      if (!empty($params['log_file'])) {
-        $logFile = self::LOG_FILE;
-        // Delete any existing log file
-        CRM_Utils_Normalize::deleteLogFile($logFile);
-      }
-      if (empty($fromContactId) || empty($toContactId)) {
-        CRM_Core_Session::setStatus(ts('No contact has been updated'));
-        return true;
-      }
-      $runner = self::getRunner( false, $fromContactId, $toContactId, $batchSize, $dryRun, $logFile);
-      if ($runner) {
-        // Run Everything in the Queue via the Web.
-        $runner->runAllViaWeb();
-      }
-      return true;
-    }
-
     // Save all settings
     foreach ($this->_elementIndex as $key => $dontcare) {
       $prefix = explode('_', $key);
@@ -207,73 +118,5 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
       }
     }
   } //end of function
-
-  static function getRunner($skipEndUrl = FALSE, $fromContactId, $toContactId, $batchSize, $dryRun=FALSE, $logFile = NULL) {
-    // Setup the Queue
-    $queue = CRM_Queue_Service::singleton()->create(array(
-      'name'  => self::QUEUE_NAME,
-      'type'  => 'Sql',
-      'reset' => TRUE,
-    ));
-
-    CRM_Utils_Normalize::setSetting(array('contact' => 0, 'phone' => 0, 'address' => 0), 'normalization_stats');
-
-    $toContactId = (int) $toContactId;
-    $batchSize = max(1, (int) $batchSize);
-    for ($startId = (int) $fromContactId; $startId <= $toContactId; $startId += $batchSize) {
-      $endId = min($startId + $batchSize - 1, $toContactId);
-      $title = ts('Normalizing contacts (%1 => %2)', array(1 => $startId, 2 => $endId));
-
-      $task  = new CRM_Queue_Task(
-        array ('CRM_Admin_Form_Setting_Normalize', 'normalizeContacts'),
-        array($startId, $endId, $dryRun, $logFile),
-        "Preparing queue for $title"
-      );
-
-      // Add the Task to the Queue
-      $queue->createItem($task);
-    }
-
-    // Set end (GET) parameters
-    $endParams = self::END_PARAMS;
-    if (!empty($logFile)) {
-      // Use this flag to show log file link
-      $endParams .= '&log=1';
-    }
-
-    // Setup the Runner
-    $runnerParams = array(
-      'title' => ts('Contact Normalization'),
-      'queue' => $queue,
-      'errorMode'=> CRM_Queue_Runner::ERROR_ABORT,
-      'onEndUrl' => CRM_Utils_System::url(self::END_URL, $endParams, TRUE, NULL, FALSE),
-    );
-    // Skip End URL to prevent redirect
-    // if calling from cron job
-    if ($skipEndUrl == TRUE) {
-      unset($runnerParams['onEndUrl']);
-    }
-    $runner = new CRM_Queue_Runner($runnerParams);
-    return $runner;
-  }
-
-  static function normalizeContacts(CRM_Queue_TaskContext $ctx, $fromId, $toId, $dryRun=FALSE, $logFile=NULL) {
-    $normalization  = CRM_Utils_Normalize::singleton();
-    $processingInfo = $normalization->processNormalization($fromId, $toId, $dryRun, $logFile);
-    $updateInfo = array('contact' => count($processingInfo['name']), 'phone' => count($processingInfo['phone']), 'address'=> count($processingInfo['address']));
-    self::updatePushStats($updateInfo);
-    return CRM_Queue_Task::TASK_SUCCESS;
-  }
-
-  /**
-  * Update the push stats setting.
-  */
-  static function updatePushStats($updates) {
-    $stats = CRM_Utils_Normalize::getSettings('normalization_stats');
-    foreach ($updates as $name => $value) {
-      $stats[$name] += $value;
-    }
-    CRM_Utils_Normalize::setSetting($stats, 'normalization_stats');
-  }
 
 } // end class

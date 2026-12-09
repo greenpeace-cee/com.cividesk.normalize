@@ -64,7 +64,7 @@ class CRM_Utils_Normalize {
     }
     // group name not used anymore, so fetch only normalization related setting (also suppress warning)
     $settingsField = array('contact_FullFirst', 'contact_OrgCaps', 'phone_normalize',
-      'phone_IntlPrefix', 'address_CityCaps', 'address_StreetCaps', 'address_Zip', 'normalization_stats');
+      'phone_IntlPrefix', 'address_CityCaps', 'address_StreetCaps', 'address_Zip');
     $settings = array();
     foreach ($settingsField as $fieldName) {
       $settings[$fieldName] = CRM_Core_BAO_Setting::getItem(CRM_Utils_Normalize::NORMALIZE_PREFERENCES_NAME, $fieldName);
@@ -373,245 +373,101 @@ class CRM_Utils_Normalize {
     return $this->_phoneFields;
   }
 
-  static function processNormalization($fromContactId, $toContactId, $dryRun=FALSE, $logFile=NULL) {
-    $processInfo = array('name' => 0, 'phone' => 0, 'address' => 0);
-    if (empty($fromContactId) || empty($toContactId)) {
-      return $processInfo;
-    }
-
-    $contactIds = range($fromContactId, $toContactId);
-
-    $normalization = CRM_Utils_Normalize::singleton();
-
-    $formattedContactIds = $formattedPhoneIds = $formattedAddressIds = array();
-    foreach ($contactIds as $contactId) {
-      $contact = new CRM_Contact_DAO_Contact();
-      $contact->id = $contactId;
-      if ($contact->find()) {
-        $params = array('id' => $contactId, 'contact_id' => $contactId);
-        $orgContactValues = array();
-        CRM_Contact_BAO_Contact::retrieve($params, $orgContactValues);
-        //update contacts name fields.
-        $formatNameValues = array();
-        foreach ($normalization->getNameFields() as $field) {
-          $nameValue = CRM_Utils_Array::value($field, $orgContactValues);
-          if (empty($nameValue)) {
-            continue;
-          }
-          $formatNameValues[$field] = $nameValue;
-        }
-        if (!empty($formatNameValues)) {
-          $formatNameValues['contact_type'] = $orgContactValues['contact_type'];
-          $formattedNameValues = $formatNameValues;
-
-          //format name values
-          $normalization->normalize_contact($formattedNameValues);
-
-          //check formatted diff, only update if there is difference.
-          $formatDiff = array_diff($formatNameValues, $formattedNameValues);
-          if (!empty($formatDiff)) {
-            $formattedNameValues['id'] = $formattedNameValues['contact_id'] = $orgContactValues['id'];
-            $formattedNameValues['contact_type'] = $orgContactValues['contact_type'];
-            if ($dryRun) {
-              // Record for stats
-              $formattedContactIds[$contactId] = $contactId;
-            }
-            else {
-              $contactUpdated = CRM_Contact_BAO_Contact::add($formattedNameValues);
-              if ($contactUpdated->id) {
-                $formattedContactIds[$contactUpdated->id] = $contactUpdated->id;
-              }
-              $contactUpdated->free();
-            }
-            if (!empty($logFile)) {
-              // Log change
-              CRM_Utils_Normalize::logNormalization('name', $orgContactValues, $formattedNameValues, $logFile);
-            }
-          }
-        }
-
-        //update phone fields.
-        if (isset($orgContactValues['phone']) && is_array($orgContactValues['phone'])) {
-          foreach ($orgContactValues['phone'] as $cnt => $orgPhoneValues) {
-            if (!isset($orgPhoneValues['id']) || empty($orgPhoneValues['id']) || empty($orgPhoneValues['phone'])) {
-              continue;
-            }
-
-            $formattedPhoneValues = $orgPhoneValues;
-
-            //format phone fields
-            $normalization->normalize_phone($formattedPhoneValues);
-
-            //do check for formatted difference, than only update.
-            $formattedDiff = array_diff_assoc($orgPhoneValues, $formattedPhoneValues);
-            if (!empty($formattedDiff)) {
-              if ($dryRun) {
-                // Record for stats
-                $formattedPhoneIds[$orgPhoneValues['id']] = $orgPhoneValues['id'];
-              }
-              else {
-                $phoneUpdated = CRM_Core_BAO_Phone::add($formattedPhoneValues);
-                if ($phoneUpdated->id) {
-                  $formattedPhoneIds[$phoneUpdated->id] = $phoneUpdated->id;
-                }
-                $phoneUpdated->free();
-              }
-              if (!empty($logFile)) {
-                // Log change
-                CRM_Utils_Normalize::logNormalization('phone', $orgPhoneValues, $formattedPhoneValues, $logFile);
-              }
-            }
-          }
-        }
-
-        //update address.
-        if (isset($orgContactValues['address']) && is_array($orgContactValues['address'])) {
-          foreach ($orgContactValues['address'] as $cnt => $orgAddressValues) {
-            if (!isset($orgAddressValues['id']) || empty($orgAddressValues['id'])) {
-              continue;
-            }
-
-            $formattedAddressValues = $orgAddressValues;
-
-            //format addrees fields
-            $normalization->normalize_address($formattedAddressValues);
-
-            //do check for formatted difference, than only update.
-            $formattedDiff = array_diff($orgAddressValues, $formattedAddressValues);
-            if (!empty($formattedDiff)) {
-              if ($dryRun) {
-                // Record for stats
-                $formattedAddressIds[$orgAddressValues['id']] = $orgAddressValues['id'];
-              }
-              else {
-                $addressUpdated = CRM_Core_BAO_Address::add($formattedAddressValues, FALSE);
-                if ($addressUpdated->id) {
-                  $formattedAddressIds[$addressUpdated->id] = $addressUpdated->id;
-                }
-                $addressUpdated->free();
-              }
-              if (!empty($logFile)) {
-                // Log change
-                CRM_Utils_Normalize::logNormalization('address', $orgAddressValues, $formattedAddressValues, $logFile);
-              }
-            }
-          }
-        }
-      }
-      $contact->free();
-    }
-
-    $processInfo = array(
-      'name' => $formattedContactIds,
-      'phone' => $formattedPhoneIds,
-      'address' => $formattedAddressIds
-    );
-
-    return $processInfo;
-  }
-
   /**
-   * Function to log normalization changes
-   * CSV Format:
-   * contactid,phone,field1,old,new,field2,old,new,field3...
-   * contactid,address,...
-   * contactid,name,...
+   * Normalizes the contacts of a range of contact IDs, with their phones and
+   * addresses.
    *
-   * Currently just writes out to debug log.
-   * @param $type : eg. "address", "phone", "name"
-   * @param $origValues : array of original values
-   * @param $formattedValues : array of modified values
+   * Records are loaded without permission checks. Only changed fields are
+   * saved.
+   *
+   * @param int $fromContactId
+   * @param int $toContactId
+   * @param bool $dryRun
+   *   Only return the changes
+   * @return array[]
+   *   One entry per changed field: contact_id, entity, id, field, old, new
    */
-  static function logNormalization($type, $origValues, $formattedValues, $logFile) {
-    // Nested values (e.g. the phones of a contact) are not logged
-    $origValues = array_filter($origValues, function ($value) {
-      return !is_array($value);
+  public static function processNormalization(int $fromContactId, int $toContactId, bool $dryRun = FALSE): array {
+    $normalizer = self::singleton();
+    $range = [$fromContactId, $toContactId];
+    $changes = [];
+
+    $contacts = \Civi\Api4\Contact::get(FALSE)
+      ->setSelect(array_merge(['id', 'contact_type'], $normalizer->getNameFields()))
+      ->addWhere('id', 'BETWEEN', $range)
+      ->addWhere('is_deleted', 'IN', [TRUE, FALSE])
+      ->addOrderBy('id')
+      ->execute();
+    foreach ($contacts as $contact) {
+      $normalized = $contact;
+      $normalizer->normalize_contact($normalized);
+      self::saveChanges('Contact', $contact['id'], $contact, $normalized, $dryRun, $changes);
+    }
+
+    $phones = \Civi\Api4\Phone::get(FALSE)
+      ->setSelect(['id', 'contact_id', 'phone', 'phone_type_id'])
+      ->addWhere('contact_id', 'BETWEEN', $range)
+      ->addOrderBy('contact_id')
+      ->addOrderBy('id')
+      ->execute();
+    foreach ($phones as $phone) {
+      $normalized = $phone;
+      $normalizer->normalize_phone($normalized);
+      self::saveChanges('Phone', $phone['contact_id'], $phone, $normalized, $dryRun, $changes);
+    }
+
+    $addresses = \Civi\Api4\Address::get(FALSE)
+      ->setSelect(['id', 'contact_id', 'street_address', 'supplemental_address_1', 'supplemental_address_2', 'city', 'postal_code', 'country_id'])
+      ->addWhere('contact_id', 'BETWEEN', $range)
+      ->addOrderBy('contact_id')
+      ->addOrderBy('id')
+      ->execute();
+    foreach ($addresses as $address) {
+      $normalized = $address;
+      $normalizer->normalize_address($normalized);
+      self::saveChanges('Address', $address['contact_id'], $address, $normalized, $dryRun, $changes);
+    }
+
+    // Sorted by contact, then contacts before phones before addresses
+    $order = array_flip(['Contact', 'Phone', 'Address']);
+    usort($changes, function ($a, $b) use ($order) {
+      return [$a['contact_id'], $order[$a['entity']]] <=> [$b['contact_id'], $order[$b['entity']]];
     });
-    // For some types, eg. name $formattedValues may only contain a subset of $origValues
-    // So we merge the arrays to get new values, old values:
-    // Take new values in merged array
-    $newValues = array_merge($origValues, $formattedValues);
-    // Take old values in merged array
-    $oldValues = array_merge($formattedValues, $origValues);
-    // Get all changed values
-    $newValuesChanged = array_diff($newValues, $oldValues);
-    // contactid,type
-    $csv = $formattedValues['contact_id'].','.$type;
-    foreach($newValuesChanged as $field => $value) {
-      // Build fields string
-      // Format is field,oldvalue,newvalue
-      $csv .= ','.$field.','.$oldValues[$field].','.$value;
-    }
-
-    // Write to a file in ConfigAndLogDir
-    $config = CRM_Core_Config::singleton();
-    if (!empty($config->configAndLogDir)) {
-      $file = $config->configAndLogDir ."/$logFile";
-      file_put_contents($file, $csv.PHP_EOL, FILE_APPEND | LOCK_EX);
-    }
+    return $changes;
   }
 
   /**
-   * Delete log file if it exists
-   * @param $logFile
+   * Records the changed fields of a record and saves them.
+   *
+   * @param string $entity
+   * @param int $contactId
+   * @param array $old
+   * @param array $new
+   * @param bool $dryRun
+   * @param array $changes
    */
-  static function deleteLogFile($logFile) {
-    $config = CRM_Core_Config::singleton();
-    if (!empty($config->configAndLogDir) && !empty($logFile)) {
-      $file = $config->configAndLogDir . "/$logFile";
-      if (file_exists($file)) {
-        unlink($file);
+  private static function saveChanges(string $entity, int $contactId, array $old, array $new, bool $dryRun, array &$changes): void {
+    $values = [];
+    foreach ($new as $field => $value) {
+      if (($old[$field] ?? NULL) !== $value) {
+        $values[$field] = $value;
+        $changes[] = [
+          'contact_id' => $contactId,
+          'entity' => $entity,
+          'id' => $old['id'],
+          'field' => $field,
+          'old' => $old[$field] ?? NULL,
+          'new' => $value,
+        ];
       }
+    }
+    if ($values && !$dryRun) {
+      civicrm_api4($entity, 'update', [
+        'checkPermissions' => FALSE,
+        'where' => [['id', '=', $old['id']]],
+        'values' => $values,
+      ]);
     }
   }
 
-  static function downloadLogFile($logFile)
-  {
-    if (!self::logFileExists($logFile)) {
-      CRM_Core_Error::statusBounce('Normalize log does not exist!');
-      return false;
-    }
-    $config = CRM_Core_Config::singleton();
-    if (!empty($config->configAndLogDir) && !empty($logFile)) {
-      $fullPath = $config->configAndLogDir . "/$logFile";
-
-      ignore_user_abort(true);
-      set_time_limit(0); // disable the time limit for this script
-
-      if ($fd = fopen($fullPath, "r")) {
-        $fsize = filesize($fullPath);
-        $path_parts = pathinfo($fullPath);
-        $ext = strtolower($path_parts["extension"]);
-            header("Content-type: application/octet-stream");
-            header("Content-Disposition: filename=\"" . $path_parts["basename"] . "\"");
-        header("Content-length: $fsize");
-        header("Cache-control: private"); //use this to open files directly
-        while (!feof($fd)) {
-          $buffer = fread($fd, 2048);
-          echo $buffer;
-        }
-      }
-      fclose($fd);
-      CRM_Utils_System::civiExit();
-    }
-    else {
-      CRM_Utils_System::civiExit();
-    }
-  }
-
-  /**
-   * Check if log file exists
-   * @param $logFile
-   * @return boolean
-   */
-  static function logFileExists($logFile) {
-    $config = CRM_Core_Config::singleton();
-    if (!empty($config->configAndLogDir) && !empty($logFile)) {
-      $fullPath = $config->configAndLogDir . "/$logFile";
-      if (file_exists($fullPath)) {
-        return true;
-      }
-    }
-    return false;
-  }
 }
