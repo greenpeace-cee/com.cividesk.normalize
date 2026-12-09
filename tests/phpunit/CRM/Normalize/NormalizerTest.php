@@ -163,6 +163,25 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     $this->assertSame($expected, $phone['phone_type_id']);
   }
 
+  /**
+   * Phone types are found by name, not by a fixed value.
+   */
+  public function testPhoneTypeFollowsOptionValue(): void {
+    \Civi\Api4\OptionValue::update(FALSE)
+      ->addWhere('option_group_id:name', '=', 'phone_type')
+      ->addWhere('name', '=', 'Mobile')
+      ->addValue('value', 7)
+      ->execute();
+    \Civi::cache('metadata')->clear();
+    CRM_Core_PseudoConstant::flush();
+    $mobile = ['phone' => '0664 1234567', 'phone_type_id' => 1];
+    (new CRM_Utils_Normalize())->normalize_phone($mobile);
+    $this->assertEquals(7, $mobile['phone_type_id']);
+    $ambiguous = ['phone' => '+1 202 555 0100', 'phone_type_id' => 7];
+    (new CRM_Utils_Normalize())->normalize_phone($ambiguous);
+    $this->assertEquals(7, $ambiguous['phone_type_id']);
+  }
+
   public function testPhoneWithoutDefaultCountryIsReadAsUs(): void {
     $normalizer = new CRM_Utils_Normalize();
     \Closure::bind(function () {

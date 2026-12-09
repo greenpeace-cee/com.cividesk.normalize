@@ -218,7 +218,7 @@ class CRM_Utils_Normalize {
       }
     }
     // Get phone number type and map to CiviCRM types
-    $numberType = CRM_Utils_Normalize::mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id'] ?? NULL);
+    $numberType = $this->mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id'] ?? NULL);
     if ($numberType) {
       $phone['phone_type_id'] = $numberType;
     };
@@ -227,35 +227,51 @@ class CRM_Utils_Normalize {
   }
 
   /**
-   * Try and map PhoneNumberType to CiviCRM phone type.  Return FALSE if we don't have a match
+   * Maps a libphonenumber number type to a CiviCRM phone type.
    *
-   * @param $phoneNumberType
-   * @return bool|int
+   * @param int $phoneNumberType
+   *   A \libphonenumber\PhoneNumberType constant
+   * @param int|string|null $civiPhoneType
+   *   The phone type the phone has now
+   * @return int|false
+   *   The phone type to store, or FALSE to keep the current one
    */
-  function mapPhoneNumberTypeToCivi($phoneNumberType, $civiPhoneType=1) {
-    // (returns array 1=>Phone,2=>Mobile etc) $phoneTypes = CRM_Core_PseudoConstant::get('CRM_Core_DAO_Phone', 'phone_type_id');
+  public function mapPhoneNumberTypeToCivi($phoneNumberType, $civiPhoneType = NULL) {
+    $phone = self::getPhoneType('Phone');
     switch ($phoneNumberType) {
       case \libphonenumber\PhoneNumberType::FIXED_LINE:
-        return 1;
+        return $phone;
+
       case \libphonenumber\PhoneNumberType::FIXED_LINE_OR_MOBILE:
-        // If it could be either, keep the civi type if set to fixed or mobile,
-        // otherwise we'll select fixed_line.
-        if ($civiPhoneType == 1 || $civiPhoneType == 2) {
+        // Keep phone or mobile, otherwise use phone
+        if ($civiPhoneType && in_array($civiPhoneType, [$phone, self::getPhoneType('Mobile')])) {
           return $civiPhoneType;
         }
-        else {
-          return 1;
-        }
+        return $phone;
+
       case \libphonenumber\PhoneNumberType::MOBILE:
-        return 2;
-      //CiviCRM: Fax 3
+        return self::getPhoneType('Mobile');
+
       case \libphonenumber\PhoneNumberType::PAGER:
-        return 4;
+        return self::getPhoneType('Pager');
+
       case \libphonenumber\PhoneNumberType::VOICEMAIL:
-        return 5;
+        return self::getPhoneType('Voicemail');
+
       default:
         return FALSE;
     }
+  }
+
+  /**
+   * The value of a phone type, or FALSE if the site doesn't have it.
+   *
+   * @param string $name
+   * @return int|false
+   */
+  private static function getPhoneType(string $name) {
+    $value = CRM_Core_PseudoConstant::getKey('CRM_Core_BAO_Phone', 'phone_type_id', $name);
+    return $value ? (int) $value : FALSE;
   }
 
   /**
