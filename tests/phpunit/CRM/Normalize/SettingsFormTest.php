@@ -50,6 +50,26 @@ class CRM_Normalize_SettingsFormTest extends CRM_Normalize_Test_NormalizeTestCas
     $this->assertStringContainsString('Download log file', $html);
   }
 
+  public function testDownloadLog(): void {
+    file_put_contents(CRM_Core_Config::singleton()->configAndLogDir . '/' . self::LOG_FILE, "1,name,first_name,anna,Anna\n");
+    $this->logIn(['access CiviCRM', 'administer CiviCRM']);
+    $_GET = $_REQUEST = ['q' => self::PATH, 'download' => '1'];
+    $_SERVER['REQUEST_URI'] = '/' . self::PATH . '?download=1';
+    $this->assertFalse(headers_sent());
+    ob_start();
+    try {
+      CRM_Core_Invoke::_invoke(explode('/', self::PATH));
+      $this->fail('The download should end the request');
+    }
+    catch (CRM_Core_Exception_PrematureExitException $e) {
+      // expected
+    }
+    finally {
+      $output = ob_get_clean();
+    }
+    $this->assertSame("1,name,first_name,anna,Anna\n", $output);
+  }
+
   /**
    * Unchecked boxes are not posted and stored as 0.
    */

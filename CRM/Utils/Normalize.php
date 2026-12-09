@@ -555,10 +555,10 @@ class CRM_Utils_Normalize {
         }
       }
       fclose($fd);
-      exit;
+      CRM_Utils_System::civiExit();
     }
     else {
-      exit;
+      CRM_Utils_System::civiExit();
     }
   }
 
