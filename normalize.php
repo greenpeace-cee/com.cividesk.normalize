@@ -25,21 +25,21 @@ if (file_exists($autoload)) {
 }
 
 /**
- * Implementation of hook_civicrm_config
+ * Implements hook_civicrm_config().
  */
 function normalize_civicrm_config(&$config) {
   _normalize_civix_civicrm_config($config);
 }
 
 /**
- * Implementation of hook_civicrm_install
+ * Implements hook_civicrm_install().
  */
 function normalize_civicrm_install() {
   return _normalize_civix_civicrm_install();
 }
 
 /**
- * Implementation of hook_civicrm_enable
+ * Implements hook_civicrm_enable().
  */
 function normalize_civicrm_enable() {
   _normalize_civix_civicrm_enable();

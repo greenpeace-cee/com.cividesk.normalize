@@ -80,12 +80,17 @@ class CRM_Utils_Normalize {
    */
   function normalize_contact(&$contact) {
     $handles = array(
-      'de', 'des', 'la', // France
-      'da', 'den', 'der', 'ten', 'ter', 'van', // Neederlands
-      'von', // Germany
-      'et', 'and', 'und', // For company names
+      // France
+      'de', 'des', 'la',
+      // Netherlands
+      'da', 'den', 'der', 'ten', 'ter', 'van',
+      // Germany
+      'von',
+      // For company names
+      'et', 'and', 'und',
       'dos', 'das', 'do', 'du',
-      "s" // skip apostrophe s
+      // skip apostrophe s
+      "s",
     );
 
     // These will be small
@@ -95,9 +100,12 @@ class CRM_Utils_Normalize {
 
     // These will be capitalized
     $orgstatus = array(
-      'llc', 'llp', 'pllc', 'lp', 'pc', // USA
-      'sa', 'sarl', 'sc', 'sci', // France
-      'fze', 'fz', 'fz-llc', 'fz-co', 'rak', // UAE
+      // USA
+      'llc', 'llp', 'pllc', 'lp', 'pc',
+      // France
+      'sa', 'sarl', 'sc', 'sci',
+      // UAE
+      'fze', 'fz', 'fz-llc', 'fz-co', 'rak',
       'usa', 'uae',
     );
     // These will be Firstcaped with a dot at the end
@@ -124,14 +132,17 @@ class CRM_Utils_Normalize {
               // in_array is case sensitive, lower case the $word
               if ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatus) ) {
                 $word = mb_strtoupper($word);
-              } else if ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatusSpecial) ) {
+              }
+              elseif ( in_array(str_replace(array('.'), '', mb_strtolower($word)), $orgstatusSpecial) ) {
                 // special status only need first letter to be capitalize
                 $word = str_replace(array('.'), '', mb_strtolower($word)) . '.';
-              } else if (in_array(mb_strtolower($word), $orgHandles)) {
+              }
+              elseif (in_array(mb_strtolower($word), $orgHandles)) {
                 // lower case few matching word for Organization contact
                 $word = mb_strtolower($word);
               }
-            } elseif ( ($contact['contact_type'] ?? NULL) == 'Individual') {
+            }
+            elseif ( ($contact['contact_type'] ?? NULL) == 'Individual') {
               // lower case few matching word for individual contact
               if (in_array(mb_strtolower($word), $handles)) {
                 $word = mb_strtolower($word);
@@ -142,7 +153,7 @@ class CRM_Utils_Normalize {
             }
             array_push($newWords, $word);
           }
-          $name = join($delimiter, $newWords);
+          $name = implode($delimiter, $newWords);
           if (($contact['contact_type'] ?? NULL) == 'Individual') {
             // if name is matching handles, then normalize it
             if (in_array(mb_strtolower($name), $handles)) {
@@ -188,11 +199,14 @@ class CRM_Utils_Normalize {
   }
 
   /**
-   * Normalizes a phone number
-   * @param $phone
-   *   Name that needs to be reformatted
+   * Formats a valid phone number as the settings ask for, and sets the phone
+   * type from the number type.
+   *
+   * @param array $phone
+   *   With the number in "phone" and optionally "phone_type_id"
+   * @return bool
+   *   TRUE if the number is valid
    */
-
   function normalize_phone(&$phone) {
     if (empty($phone)) {
       return false;
@@ -206,7 +220,8 @@ class CRM_Utils_Normalize {
     $phoneUtil = PhoneNumberUtil::getInstance();
     try {
       $phoneProto = $phoneUtil->parse($input, $region);
-    } catch (NumberParseException $e) {
+    }
+    catch (NumberParseException $e) {
       return FALSE;
     }
     if (!$phoneUtil->isValidNumber($phoneProto)) {
@@ -305,20 +320,12 @@ class CRM_Utils_Normalize {
   }
 
   /**
-   * Normalizes a name according to International rules - as much as we can
-   * Example of normalized Individual names:
-   * jean-pierre DE castignac => Jean-Pierre de Castignac
-   * Example of normalized Organization names:
-   * it bliss, llc => It Bliss, Llc
-   * IT bliss, LLC => IT Bliss, LLC
-   * @param $name
-   *   Name that needs to be normalized
-   * @param $type
-   *   Individual or Organization
-   * @param $this ->_settings
-   *   Options for the conversion
+   * Capitalizes street address and city as the settings ask for, and reports
+   * postal codes in the wrong format as a status message.
+   *
+   * @param array $address
+   * @return bool
    */
-
   function normalize_address(&$address) {
     $zip_formats = array(
       'US' => '/^(\d{5})(-[0-9]{4})?$/i',
@@ -336,7 +343,8 @@ class CRM_Utils_Normalize {
       $city = $address['city'] ?? NULL;
       if ($value == 1 && $city) {
         $address['city'] = strtoupper($city);
-      } elseif($value == 2 && $city) {
+      }
+      elseif ($value == 2 && $city) {
         $address['city'] = ucwords(strtolower($city));
       }
     }
@@ -345,7 +353,8 @@ class CRM_Utils_Normalize {
         $addressValue = $address[$name] ?? NULL;
         if ($value == 1 && $addressValue) {
           $address[$name] = strtoupper($addressValue);
-        } elseif($value == 2 && $addressValue) {
+        }
+        elseif ($value == 2 && $addressValue) {
           $address[$name] = ucwords(strtolower($addressValue));
           $patterns = array();
           foreach ($directionals as $d) {
