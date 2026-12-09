@@ -1,4 +1,17 @@
 {
   "name": "greenpeace-cee/normalize",
-  "type": "civicrm-ext"
+  "type": "civicrm-ext",
+  "license": "AGPL-3.0",
+  "require": {
+    "ext-mbstring": "*",
+    "giggsey/libphonenumber-for-php-lite": "^9.0"
+  },
+  "replace": {
+    "symfony/polyfill-mbstring": "*"
+  },
+  "config": {
+    "platform": {
+      "php": "8.5"
+    }
+  }
 }

@@ -1,57 +1,45 @@
 <?php
 
 /**
- * Contact.NormalizeRange API: Normalizes a batch of contacts
+ * Contact.NormalizeRange API: normalizes the contacts of a range of contact
+ * IDs, with their phones and addresses.
  *
- * @param $params
+ * @param array $params
  * @return array
- *
- * @see civicrm_api3_create_success
- * @see civicrm_api3_create_error
- * @throws API_Exception
+ *   One value per changed field: contact_id, entity, id, field, old, new.
+ *   An error result has the changes saved before the error in "values".
  */
 function civicrm_api3_contact_normalizerange($params) {
-  $fromContactId = $params['from_contact_id'];
-  $toContactId = $params['to_contact_id'];
-  $batchSize = $params['batch_size'];
-  if ($batchSize < 1) {
-    $batchSize = 1;
-  }
-  if (!empty($params['log_file'])) {
-    $logFile = $params['log_file'];
-  }
-  if (!empty($params['dry_run'])) {
-    $dryRun = TRUE;
-  }
-  else {
-    $dryRun = FALSE;
-  }
-
+  $fromContactId = (int) $params['from_contact_id'];
+  $toContactId = (int) $params['to_contact_id'];
+  $batchSize = max(1, (int) $params['batch_size']);
   if ($fromContactId > $toContactId) {
     return civicrm_api3_create_error('To Contact Id can\'t be less than From Contact Id!');
   }
-
-  $runner = CRM_Admin_Form_Setting_Normalize::getRunner( TRUE, $fromContactId, $toContactId, $batchSize, $dryRun, $logFile);
-  if ($runner) {
-    // Run Everything in the Queue via the Web.
-    $result = $runner->runAll();
-
-    if ($result && !isset($result['is_error'])) {
-      return civicrm_api3_create_success();
-    } else {
-      $msg = '';
-      if (isset($result)) {
-        $msg .= $result['exception']->getMessage() . '; ';
-      }
-      if (isset($result['last_task_title'])) {
-        $msg .= $result['last_task_title'] . '; ';
-      }
-      return civicrm_api3_create_error($msg);
+  $changes = [];
+  try {
+    for ($startId = $fromContactId; $startId <= $toContactId; $startId += $batchSize) {
+      $endId = min($startId + $batchSize - 1, $toContactId);
+      CRM_Utils_Normalize::processNormalization($startId, $endId, !empty($params['dry_run']), $changes);
     }
   }
-  else {
-    return civicrm_api3_create_error('Could not create runner!');
+  catch (Throwable $e) {
+    Civi::log()->error('Contact.normalizerange failed', ['exception' => $e]);
+    $data = $e instanceof CRM_Core_Exception ? $e->getErrorData() : [];
+    unset($data['exception']);
+    // The changes saved so far
+    return civicrm_api3_create_error($e->getMessage(), ['values' => _civicrm_api3_contact_normalizerange_sort($changes)] + $data);
   }
+  return civicrm_api3_create_success(_civicrm_api3_contact_normalizerange_sort($changes), $params, 'Contact', 'normalizerange');
+}
+
+/**
+ * Sorts changes by contact, then contacts before phones before addresses.
+ */
+function _civicrm_api3_contact_normalizerange_sort(array $changes): array {
+  $order = array_flip(['Contact', 'Phone', 'Address']);
+  usort($changes, fn($a, $b) => [$a['contact_id'], $order[$a['entity']]] <=> [$b['contact_id'], $order[$b['entity']]]);
+  return $changes;
 }
 
 function _civicrm_api3_contact_normalizerange_spec(&$params) {
@@ -63,11 +51,9 @@ function _civicrm_api3_contact_normalizerange_spec(&$params) {
   $params['to_contact_id']['type'] = CRM_Utils_Type::T_INT;
   $params['batch_size']['api.required'] = 1;
   $params['batch_size']['title'] = 'Batch size (min 1)';
+  $params['batch_size']['description'] = 'Contacts loaded at a time';
   $params['batch_size']['type'] = CRM_Utils_Type::T_INT;
   $params['dry_run']['title'] = 'Dry Run';
-  $params['dry_run']['description'] = 'Don\'t actually make any changes';
+  $params['dry_run']['description'] = 'Only return the changes, don\'t save them';
   $params['dry_run']['type'] = CRM_Utils_Type::T_BOOLEAN;
-  $params['log_file']['title'] = 'Log File';
-  $params['log_file']['description'] = 'If specified, changes will be logged as CSV to this file (saved in ConfigAndLog dir)';
-  $params['log_file']['type'] = CRM_Utils_Type::T_STRING;
 }

@@ -19,70 +19,28 @@
 */
 require_once 'normalize.civix.php';
 
+$autoload = __DIR__ . '/vendor/autoload.php';
+if (file_exists($autoload)) {
+  require_once $autoload;
+}
+
 /**
- * Implementation of hook_civicrm_config
+ * Implements hook_civicrm_config().
  */
 function normalize_civicrm_config(&$config) {
-  $extRoot = dirname( __FILE__ ) . DIRECTORY_SEPARATOR;
-  if (is_dir($extRoot . 'packages')) {
-    set_include_path($extRoot . 'packages' . PATH_SEPARATOR . get_include_path());
-  }
   _normalize_civix_civicrm_config($config);
 }
 
 /**
- * Implementation of hook_civicrm_install
+ * Implements hook_civicrm_install().
  */
 function normalize_civicrm_install() {
   return _normalize_civix_civicrm_install();
 }
 
 /**
- * Implementation of hook_civicrm_enable
+ * Implements hook_civicrm_enable().
  */
 function normalize_civicrm_enable() {
-  // jump to the setup screen after enabling extension
-  $session = CRM_Core_Session::singleton();
-  $session->replaceUserContext(CRM_Utils_System::url('civicrm/admin/setting/reformat'));
-
-  $extRoot = dirname( __FILE__ ) . DIRECTORY_SEPARATOR;
-  if (is_dir($extRoot . 'packages')) {
-    set_include_path($extRoot . 'packages' . PATH_SEPARATOR . get_include_path());
-  }
-
-  return _normalize_civix_civicrm_enable();
-}
-
-/**
- * Implementation of hook_civicrm_navigationMenu
- */
-function normalize_civicrm_navigationMenu( &$params ) {
-  // Add menu entry for extension administration page
-  _normalize_civix_insert_navigation_menu($params, 'Administer/Customize Data and Screens', array(
-    'name'       => 'Cividesk Normalize',
-    'url'        => 'civicrm/admin/setting/normalize',
-    'permission' => 'administer CiviCRM',
-  ));
-}
-
-/**
- * Implementation of hook_civicrm_pre
- */
-function normalize_civicrm_pre( $op, $objectName, $objectId, &$objectRef ) {
-  $normalize = CRM_Utils_Normalize::singleton();
-
-  if (in_array($objectName, array('Individual','Organization','Household'))) {
-    $normalize->normalize_contact($objectRef);
-    // for CiviCRM 4.2.2 & lower only
-    if (array_key_exists('phone', $objectRef) && is_array($objectRef['phone']))
-      foreach($objectRef['phone'] as &$phone)
-        $normalize->normalize_phone($phone);
-    if (array_key_exists('address', $objectRef) && is_array($objectRef['address']))
-      foreach($objectRef['address'] as &$address)
-        $normalize->normalize_address($address);
-  } elseif ($objectName == 'Phone') {
-    $normalize->normalize_phone($objectRef);
-  } elseif ($objectName == 'Address') {
-    $normalize->normalize_address($objectRef);
-  }
+  _normalize_civix_civicrm_enable();
 }
