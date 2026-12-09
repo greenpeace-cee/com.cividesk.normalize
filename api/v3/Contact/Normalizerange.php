@@ -17,6 +17,7 @@ function civicrm_api3_contact_normalizerange($params) {
   if ($batchSize < 1) {
     $batchSize = 1;
   }
+  $logFile = NULL;
   if (!empty($params['log_file'])) {
     $logFile = $params['log_file'];
   }

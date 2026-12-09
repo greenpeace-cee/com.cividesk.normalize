@@ -486,6 +486,10 @@ class CRM_Utils_Normalize {
    * @param $formattedValues : array of modified values
    */
   static function logNormalization($type, $origValues, $formattedValues, $logFile) {
+    // Nested values (e.g. the phones of a contact) are not logged
+    $origValues = array_filter($origValues, function ($value) {
+      return !is_array($value);
+    });
     // For some types, eg. name $formattedValues may only contain a subset of $origValues
     // So we merge the arrays to get new values, old values:
     // Take new values in merged array
