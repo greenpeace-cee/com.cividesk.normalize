@@ -173,15 +173,16 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
    */
   public function testContactWithLocationBlocks(): void {
     $this->popStatusMessages();
+    $home = CRM_Core_PseudoConstant::getKey('CRM_Core_BAO_Address', 'location_type_id', 'Home');
     $params = [
       'contact_type' => 'Individual',
       'first_name' => 'anna',
       'last_name' => 'huber',
       'phone' => [
-        1 => ['phone' => '0664 1234567', 'phone_type_id' => 1, 'location_type_id' => 1, 'is_primary' => 1],
+        1 => ['phone' => '0664 1234567', 'phone_type_id' => 1, 'location_type_id' => $home, 'is_primary' => 1],
       ],
       'address' => [
-        1 => ['street_address' => 'Hauptstraße 1', 'postal_code' => '1234', 'country_id' => self::AUSTRIA, 'location_type_id' => 1, 'is_primary' => 1],
+        1 => ['street_address' => 'Hauptstraße 1', 'postal_code' => '1234', 'country_id' => self::AUSTRIA, 'location_type_id' => $home, 'is_primary' => 1],
       ],
     ];
     $contact = CRM_Contact_BAO_Contact::create($params);
