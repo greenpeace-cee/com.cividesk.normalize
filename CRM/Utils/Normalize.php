@@ -22,8 +22,6 @@ use libphonenumber\PhoneNumberUtil;
 use libphonenumber\PhoneNumberFormat;
 use libphonenumber\NumberParseException;
 
-require_once __DIR__ . '/../../packages/libphonenumber/PhoneNumberUtil.php';
-
 class CRM_Utils_Normalize {
   CONST NORMALIZE_PREFERENCES_NAME = 'Normalize Preferences';
 

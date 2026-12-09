@@ -19,6 +19,11 @@
 */
 require_once 'normalize.civix.php';
 
+$autoload = __DIR__ . '/vendor/autoload.php';
+if (file_exists($autoload)) {
+  require_once $autoload;
+}
+
 /**
  * Implementation of hook_civicrm_config
  */

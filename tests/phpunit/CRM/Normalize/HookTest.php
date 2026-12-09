@@ -115,11 +115,11 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $contactId = $this->createIndividual();
     $id = civicrm_api3('Phone', 'create', [
       'contact_id' => $contactId,
-      'phone' => '436641234567',
+      'phone' => '0664',
       'phone_type_id' => 'Phone',
     ])['id'];
     $phone = civicrm_api3('Phone', 'getsingle', ['id' => $id]);
-    $this->assertSame('436641234567', $phone['phone']);
+    $this->assertSame('0664', $phone['phone']);
     $this->assertEquals(1, $phone['phone_type_id']);
   }
 

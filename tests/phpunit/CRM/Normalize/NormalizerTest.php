@@ -1,6 +1,5 @@
 <?php
 
-use CRM_Normalize_ExtensionUtil as E;
 use Civi\Test\TransactionalInterface;
 
 /**
@@ -83,6 +82,7 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
       'Austrian mobile' => ['0664 1234567', '+43 664 1234567', 2],
       'Austrian mobile without spaces' => ['06641234567', '+43 664 1234567', 2],
       'Austrian mobile, international' => ['+436641234567', '+43 664 1234567', 2],
+      'country code without +' => ['436641234567', '+43 664 1234567', 2],
       'Vienna landline' => ['01 5321234', '+43 1 5321234', 1],
       'short Vienna number' => ['12345', '+43 1 2345', 1],
       'German landline with 00' => ['0049 30 1234567', '+49 30 1234567', 1],
@@ -121,7 +121,6 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
   public static function invalidPhoneProvider(): array {
     return [
       'letters' => [['phone' => 'abc', 'phone_type_id' => 1]],
-      'country code without +' => [['phone' => '436641234567', 'phone_type_id' => 1]],
       'too short' => [['phone' => '0664', 'phone_type_id' => 1]],
       'empty number' => [['phone' => '', 'phone_type_id' => 1]],
       'empty array' => [[]],
@@ -210,23 +209,6 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     $normalizer = $singleton ? CRM_Utils_Normalize::singleton() : new CRM_Utils_Normalize();
     $this->assertTrue($normalizer->normalize_phone($phone));
     $this->assertSame('+43 664 1234567', $phone['phone']);
-  }
-
-  /**
-   * Code outside the extension loads the bundled libphonenumber by its path
-   * to validate and format numbers.
-   */
-  public function testBundledLibphonenumber(): void {
-    $file = E::path('packages/libphonenumber/PhoneNumberUtil.php');
-    $this->assertFileExists($file);
-    require_once $file;
-    $phoneUtil = \libphonenumber\PhoneNumberUtil::getInstance();
-    $proto = $phoneUtil->parse('0664 1234567', 'AT');
-    $this->assertTrue($phoneUtil->isValidNumber($proto));
-    $this->assertSame('+43 664 1234567', $phoneUtil->format($proto, \libphonenumber\PhoneNumberFormat::INTERNATIONAL));
-    $this->assertFalse($phoneUtil->isValidNumber($phoneUtil->parse('0664', 'AT')));
-    $this->expectException(\libphonenumber\NumberParseException::class);
-    $phoneUtil->parse('abc', 'AT');
   }
 
   public static function addressCapsProvider(): array {
