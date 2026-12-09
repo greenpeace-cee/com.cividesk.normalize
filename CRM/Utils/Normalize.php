@@ -24,8 +24,6 @@ use libphonenumber\PhoneNumberFormat;
 use libphonenumber\NumberParseException;
 
 class CRM_Utils_Normalize {
-  CONST NORMALIZE_PREFERENCES_NAME = 'Normalize Preferences';
-
   private static $_singleton = NULL;
 
   private $_settings;
@@ -46,7 +44,7 @@ class CRM_Utils_Normalize {
    * Construct a normalizer
    */
   public function __construct() {
-    $this->_settings = $this->getSettings();
+    $this->_settings = self::getSettings();
     // Get the default country information for phone/zip formatting
     $this->_country = CRM_Core_BAO_Country::defaultContactCountry();
 
@@ -56,24 +54,14 @@ class CRM_Utils_Normalize {
   }
 
   /**
-   * Returns normalizer settings
+   * The normalization settings.
    */
-  static function getSettings($name = NULL) {
-    if (!empty($name)) {
-      return CRM_Core_BAO_Setting::getItem(CRM_Utils_Normalize::NORMALIZE_PREFERENCES_NAME, $name);
-    }
-    // group name not used anymore, so fetch only normalization related setting (also suppress warning)
-    $settingsField = array('contact_FullFirst', 'contact_OrgCaps', 'phone_normalize',
-      'phone_IntlPrefix', 'address_CityCaps', 'address_StreetCaps', 'address_Zip');
-    $settings = array();
-    foreach ($settingsField as $fieldName) {
-      $settings[$fieldName] = CRM_Core_BAO_Setting::getItem(CRM_Utils_Normalize::NORMALIZE_PREFERENCES_NAME, $fieldName);
+  public static function getSettings(): array {
+    $settings = [];
+    foreach (['contact_FullFirst', 'contact_OrgCaps', 'phone_normalize', 'phone_IntlPrefix', 'address_CityCaps', 'address_StreetCaps', 'address_Zip'] as $name) {
+      $settings[$name] = Civi::settings()->get($name);
     }
     return $settings;
-  }
-
-  static function setSetting($value, $name) {
-    CRM_Core_BAO_Setting::setItem($value, CRM_Utils_Normalize::NORMALIZE_PREFERENCES_NAME, $name);
   }
 
   /**

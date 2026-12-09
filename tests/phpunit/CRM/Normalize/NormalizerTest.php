@@ -231,7 +231,7 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
       'city' => 'New York',
     ];
     return [
-      'no format' => ['O', 'O', $address, $address],
+      'no format' => ['0', '0', $address, $address],
       'capitals' => ['1', '1', $address, $capitals],
       'first letters and directionals' => ['2', '2', $address, $firstLetters],
     ];

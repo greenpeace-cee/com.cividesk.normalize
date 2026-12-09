@@ -44,15 +44,3 @@ function normalize_civicrm_install() {
 function normalize_civicrm_enable() {
   _normalize_civix_civicrm_enable();
 }
-
-/**
- * Implementation of hook_civicrm_navigationMenu
- */
-function normalize_civicrm_navigationMenu( &$params ) {
-  // Add menu entry for extension administration page
-  _normalize_civix_insert_navigation_menu($params, 'Administer/Customize Data and Screens', array(
-    'name'       => 'Cividesk Normalize',
-    'url'        => 'civicrm/admin/setting/normalize',
-    'permission' => 'administer CiviCRM',
-  ));
-}

@@ -14,16 +14,15 @@ use Civi\Test\HeadlessInterface;
 abstract class CRM_Normalize_Test_NormalizeTestCase extends \PHPUnit\Framework\TestCase implements HeadlessInterface {
 
   /**
-   * Settings as the settings form stores them: checkboxes as '1', and the
-   * letter 'O' for "no format" of the city and street options.
+   * Production's settings, as stored.
    */
   protected const DEFAULT_SETTINGS = [
     'contact_FullFirst' => '1',
     'contact_OrgCaps' => 0,
     'phone_normalize' => '1',
     'phone_IntlPrefix' => '1',
-    'address_CityCaps' => 'O',
-    'address_StreetCaps' => 'O',
+    'address_CityCaps' => 0,
+    'address_StreetCaps' => 0,
     'address_Zip' => '1',
   ];
 
