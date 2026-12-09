@@ -204,6 +204,21 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     $this->assertArrayNotHasKey('phone_type_id', $phone);
   }
 
+  /**
+   * A phone type the site doesn't have leaves the type unchanged.
+   */
+  public function testMissingPhoneType(): void {
+    \Civi\Api4\OptionValue::delete(FALSE)
+      ->addWhere('option_group_id:name', '=', 'phone_type')
+      ->addWhere('name', '=', 'Mobile')
+      ->execute();
+    \Civi::cache('metadata')->clear();
+    CRM_Core_PseudoConstant::flush();
+    $phone = ['phone' => '0664 1234567', 'phone_type_id' => 3];
+    $this->assertTrue((new CRM_Utils_Normalize())->normalize_phone($phone));
+    $this->assertSame(3, $phone['phone_type_id']);
+  }
+
   public function testPhoneWithoutDefaultCountryIsReadAsUs(): void {
     $normalizer = new CRM_Utils_Normalize();
     \Closure::bind(function () {

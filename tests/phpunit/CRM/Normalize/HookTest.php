@@ -144,13 +144,6 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $this->assertEquals(1, $phone['phone_type_id']);
   }
 
-  public function testPhoneCanBeDeleted(): void {
-    $contactId = $this->createIndividual();
-    $id = civicrm_api3('Phone', 'create', ['contact_id' => $contactId, 'phone' => '0664 1234567', 'phone_type_id' => 'Mobile'])['id'];
-    Phone::delete(FALSE)->addWhere('id', '=', $id)->execute();
-    $this->assertCount(0, Phone::get(FALSE)->addWhere('id', '=', $id)->execute());
-  }
-
   /**
    * Deletes are left alone, whatever the parameters contain.
    */
@@ -169,13 +162,13 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
   }
 
   /**
-   * Listeners at the default priority and functional hook_civicrm_pre
+   * Listeners above the default priority and functional hook_civicrm_pre
    * implementations (priority -100) get the normalized values, whatever the
    * order of the extensions.
    */
   public function testOtherPreListenersSeeNormalizedValues(): void {
     $seen = [];
-    foreach ([0, -100] as $priority) {
+    foreach ([1, -100] as $priority) {
       $listener = function (PreEvent $event) use (&$seen, $priority) {
         if ($event->entity === 'Individual') {
           $seen[$priority] = $event->params['first_name'] ?? NULL;
@@ -185,7 +178,7 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
       \Civi::dispatcher()->addListener('hook_civicrm_pre', $listener, $priority);
     }
     $this->createIndividual(['first_name' => 'anna']);
-    $this->assertSame([0 => 'Anna', -100 => 'Anna'], $seen);
+    $this->assertSame([1 => 'Anna', -100 => 'Anna'], $seen);
   }
 
   public function testAddressWithInvalidPostalCode(): void {

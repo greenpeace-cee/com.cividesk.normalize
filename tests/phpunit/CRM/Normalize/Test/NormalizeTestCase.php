@@ -14,7 +14,7 @@ use Civi\Test\HeadlessInterface;
 abstract class CRM_Normalize_Test_NormalizeTestCase extends \PHPUnit\Framework\TestCase implements HeadlessInterface {
 
   /**
-   * Production's settings, as stored.
+   * The setting defaults, stored as the old settings form did.
    */
   protected const DEFAULT_SETTINGS = [
     'contact_FullFirst' => '1',
@@ -37,9 +37,6 @@ abstract class CRM_Normalize_Test_NormalizeTestCase extends \PHPUnit\Framework\T
   public function setUpHeadless() {
     return \Civi\Test::headless()
       ->installMe(__DIR__)
-      // CRM_Core_BAO_Country::defaultContactCountry() caches the first
-      // country it finds for the whole process (5.69), so the default country
-      // is part of the test database.
       ->callback(function () {
         \Civi::settings()->set('defaultContactCountry', self::AUSTRIA);
       }, 'defaultContactCountry-' . self::AUSTRIA)

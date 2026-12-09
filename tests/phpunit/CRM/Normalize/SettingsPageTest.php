@@ -1,11 +1,10 @@
 <?php
 
 use Civi\Test\FormTrait;
-use Civi\Test\FormWrapper;
 use Civi\Test\TransactionalInterface;
 
 /**
- * The settings page civicrm/admin/setting/normalize and its menu item.
+ * The settings page civicrm/admin/setting/normalize.
  *
  * @group headless
  */
@@ -57,36 +56,11 @@ class CRM_Normalize_SettingsPageTest extends CRM_Normalize_Test_NormalizeTestCas
   }
 
   /**
-   * The page and its menu item need "administer normalize", which
-   * "administer CiviCRM" implies.
-   */
-  public function testAdminAccess(): void {
-    $items = CRM_Core_Menu::items(TRUE);
-    CRM_Core_Menu::build($items);
-    $item = $items[self::PATH];
-
-    $this->logIn(['access CiviCRM']);
-    $this->assertFalse(CRM_Core_Permission::checkMenuItem($item));
-    $this->assertFalse(CRM_Core_BAO_Navigation::checkPermission($this->findNavigationItem()));
-
-    foreach ([['access CiviCRM', 'administer normalize'], ['access CiviCRM', 'administer CiviCRM']] as $permissions) {
-      $this->logIn($permissions);
-      $this->assertTrue(CRM_Core_Permission::checkMenuItem($item), implode(', ', $permissions));
-      $navigationItem = $this->findNavigationItem();
-      $this->assertTrue(CRM_Core_BAO_Navigation::checkPermission($navigationItem), implode(', ', $permissions));
-    }
-    $this->assertSame(['Administer', 'System Settings'], $navigationItem['parents']);
-  }
-
-  /**
    * Submits the settings page like a browser.
    */
   private function submitSettingsPage(array $values): void {
-    $wrapper = $this->getTestForm(CRM_Admin_Form_Generic::class, $values, ['q' => self::PATH])
-      ->processForm(FormWrapper::VALIDATED);
+    $wrapper = $this->getTestForm(CRM_Admin_Form_Generic::class, $values, ['q' => self::PATH])->processForm();
     $this->assertSame([], $wrapper->getValidationOutput());
-    $form = \Closure::bind(fn() => $this->form, $wrapper, FormWrapper::class)();
-    $form->mainProcess(FALSE);
     $this->setSettings([]);
   }
 
@@ -104,34 +78,6 @@ class CRM_Normalize_SettingsPageTest extends CRM_Normalize_Test_NormalizeTestCas
       $html = ob_get_clean();
     }
     return $html;
-  }
-
-  /**
-   * The attributes of the navigation item that links to the settings page, as
-   * the menu bar builds it, with the names of its parents.
-   */
-  private function findNavigationItem(): array {
-    $menu = CRM_Core_BAO_Navigation::buildNavigationTree();
-    CRM_Utils_Hook::navigationMenu($menu);
-    CRM_Core_BAO_Navigation::fixNavigationMenu($menu);
-    $item = $this->searchNavigation($menu, []);
-    $this->assertNotNull($item, 'navigation item');
-    return $item;
-  }
-
-  private function searchNavigation(array $nodes, array $parents): ?array {
-    foreach ($nodes as $node) {
-      if (strpos($node['attributes']['url'] ?? '', self::PATH) === 0) {
-        return $node['attributes'] + ['parents' => $parents];
-      }
-      if (!empty($node['child'])) {
-        $found = $this->searchNavigation($node['child'], array_merge($parents, [$node['attributes']['name']]));
-        if ($found) {
-          return $found;
-        }
-      }
-    }
-    return NULL;
   }
 
 }

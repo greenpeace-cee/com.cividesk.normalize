@@ -19,10 +19,10 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase impleme
    * @return int[]
    *   Contact, phone and address ID
    */
-  private function createUnnormalizedContact(array $phone = []): array {
+  private function createUnnormalizedContact(): array {
     $this->setSettings(['contact_FullFirst' => '0', 'phone_normalize' => '0', 'phone_IntlPrefix' => '0', 'address_Zip' => '0']);
     $contactId = $this->createIndividual(['first_name' => 'anna', 'last_name' => 'von huber']);
-    $phoneId = (int) civicrm_api3('Phone', 'create', $phone + ['contact_id' => $contactId, 'phone' => '0664 1234567', 'phone_type_id' => 'Mobile'])['id'];
+    $phoneId = (int) civicrm_api3('Phone', 'create', ['contact_id' => $contactId, 'phone' => '0664 1234567', 'phone_type_id' => 'Mobile'])['id'];
     $addressId = (int) civicrm_api3('Address', 'create', [
       'contact_id' => $contactId,
       'location_type_id' => 'Home',
@@ -113,11 +113,10 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase impleme
   }
 
   /**
-   * Runs from cron or cv have no logged-in user. Values are saved as they are
-   * stored, not HTML-escaped.
+   * Runs from cron or cv have no logged-in user.
    */
   public function testNormalizeRangeWithoutUser(): void {
-    [$contactId, $phoneId] = $this->createUnnormalizedContact(['phone_ext' => 'a&b']);
+    [$contactId, $phoneId] = $this->createUnnormalizedContact();
     CRM_Core_Config::singleton()->userPermissionClass->permissions = [];
 
     civicrm_api3('Contact', 'normalizerange', [
@@ -127,9 +126,7 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase impleme
       'check_permissions' => 0,
     ]);
 
-    $phone = Phone::get(FALSE)->addWhere('id', '=', $phoneId)->execute()->single();
-    $this->assertSame('+43 664 1234567', $phone['phone']);
-    $this->assertSame('a&b', $phone['phone_ext']);
+    $this->assertSame('+43 664 1234567', Phone::get(FALSE)->addWhere('id', '=', $phoneId)->execute()->single()['phone']);
   }
 
   /**

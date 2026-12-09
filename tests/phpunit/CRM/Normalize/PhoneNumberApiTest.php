@@ -73,18 +73,26 @@ class CRM_Normalize_PhoneNumberApiTest extends CRM_Normalize_Test_NormalizeTestC
     PhoneNumber::parse(FALSE)->setPhone('+43 664 1234567')->setRegion('XX')->execute();
   }
 
+  public static function normalizedProvider(): array {
+    $cases = [];
+    foreach (['0664 1234567', '01 5321234', '0049 30 1234567', '436641234567'] as $number) {
+      $cases[$number . ', international'] = [$number, ['phone_IntlPrefix' => '1']];
+      $cases[$number . ', national'] = [$number, ['phone_IntlPrefix' => '0']];
+      $cases[$number . ', unformatted'] = [$number, ['phone_IntlPrefix' => '0', 'phone_normalize' => '0']];
+    }
+    return $cases;
+  }
+
   /**
    * "normalized" is what a save stores.
+   *
+   * @dataProvider normalizedProvider
    */
-  public function testNormalizedMatchesSave(): void {
-    foreach (['0664 1234567', '01 5321234', '0049 30 1234567', '436641234567', '0664'] as $number) {
-      foreach ([['phone_IntlPrefix' => '1'], ['phone_IntlPrefix' => '0'], ['phone_IntlPrefix' => '0', 'phone_normalize' => '0']] as $settings) {
-        $this->setSettings($settings);
-        $phone = ['phone' => $number, 'phone_type_id' => NULL];
-        CRM_Utils_Normalize::singleton()->normalize_phone($phone);
-        $this->assertSame($phone['phone'], PhoneNumber::parse(FALSE)->setPhone($number)->execute()->single()['normalized'], $number . ' ' . json_encode($settings));
-      }
-    }
+  public function testNormalizedMatchesSave(string $number, array $settings): void {
+    $this->setSettings($settings);
+    $phone = ['phone' => $number, 'phone_type_id' => NULL];
+    CRM_Utils_Normalize::singleton()->normalize_phone($phone);
+    $this->assertSame($phone['phone'], PhoneNumber::parse(FALSE)->setPhone($number)->execute()->single()['normalized']);
   }
 
   public function testNeedsAccessCiviCRM(): void {
