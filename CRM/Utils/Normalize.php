@@ -397,7 +397,8 @@ class CRM_Utils_Normalize {
    * addresses.
    *
    * Records are loaded without permission checks. Only changed fields are
-   * saved.
+   * saved. Shared addresses are left to their master address, whose changes
+   * core copies to them.
    *
    * @param int $fromContactId
    * @param int $toContactId
@@ -438,6 +439,7 @@ class CRM_Utils_Normalize {
     $addresses = \Civi\Api4\Address::get(FALSE)
       ->setSelect(['id', 'contact_id', 'street_address', 'supplemental_address_1', 'supplemental_address_2', 'city', 'postal_code', 'country_id'])
       ->addWhere('contact_id', 'BETWEEN', $range)
+      ->addWhere('master_id', 'IS NULL')
       ->addOrderBy('contact_id')
       ->addOrderBy('id')
       ->execute();
@@ -481,11 +483,16 @@ class CRM_Utils_Normalize {
       }
     }
     if ($values && !$dryRun) {
-      civicrm_api4($entity, 'update', [
+      $params = [
         'checkPermissions' => FALSE,
         'where' => [['id', '=', $old['id']]],
         'values' => $values,
-      ]);
+      ];
+      if ($entity === 'Address') {
+        // No geocoding or other address fixes with only the changed fields
+        $params['fixAddress'] = FALSE;
+      }
+      civicrm_api4($entity, 'update', $params);
     }
   }
 

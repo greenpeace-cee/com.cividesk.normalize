@@ -132,6 +132,56 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase impleme
     $this->assertSame('a&b', $phone['phone_ext']);
   }
 
+  /**
+   * Shared addresses change with their master address. Saving the shared copy,
+   * as a user who can't edit the master's contact, would stop the sharing.
+   */
+  public function testNormalizeRangeKeepsSharedAddresses(): void {
+    [$contactId, , $masterId] = $this->createUnnormalizedContact();
+    $sharingId = $this->createIndividual();
+    $this->setSettings(['address_CityCaps' => '0']);
+    $sharedId = (int) civicrm_api3('Address', 'create', ['contact_id' => $sharingId, 'location_type_id' => 'Home', 'master_id' => $masterId])['id'];
+    $this->setSettings(['address_CityCaps' => '1']);
+    CRM_Core_Config::singleton()->userPermissionClass->permissions = [];
+
+    $result = civicrm_api3('Contact', 'normalizerange', [
+      'from_contact_id' => $sharingId,
+      'to_contact_id' => $sharingId,
+      'batch_size' => 1,
+      'check_permissions' => 0,
+    ]);
+
+    $this->assertSame([], $result['values']);
+    $this->assertEquals($masterId, Address::get(FALSE)->addWhere('id', '=', $sharedId)->execute()->single()['master_id']);
+
+    civicrm_api3('Contact', 'normalizerange', [
+      'from_contact_id' => $contactId,
+      'to_contact_id' => $sharingId,
+      'batch_size' => 10,
+      'check_permissions' => 0,
+    ]);
+    $shared = Address::get(FALSE)->addWhere('id', '=', $sharedId)->execute()->single();
+    $this->assertEquals($masterId, $shared['master_id']);
+    $this->assertSame('WIEN', $shared['city']);
+  }
+
+  /**
+   * Only the changed fields are saved, so a geocoder would only get those.
+   */
+  public function testNormalizeRangeDoesNotGeocode(): void {
+    [$contactId] = $this->createUnnormalizedContact();
+    CRM_Normalize_Test_RecordingGeocoder::$addresses = [];
+    \Civi::settings()->set('geoProvider', CRM_Normalize_Test_RecordingGeocoder::class);
+    CRM_Utils_GeocodeProvider::reset();
+    try {
+      civicrm_api3('Contact', 'normalizerange', ['from_contact_id' => $contactId, 'to_contact_id' => $contactId, 'batch_size' => 1]);
+    }
+    finally {
+      CRM_Utils_GeocodeProvider::reset();
+    }
+    $this->assertSame([], CRM_Normalize_Test_RecordingGeocoder::$addresses);
+  }
+
   public function testNormalizeRangeRejectsReversedRange(): void {
     $this->expectException(CRM_Core_Exception::class);
     $this->expectExceptionMessage("To Contact Id can't be less than From Contact Id!");
