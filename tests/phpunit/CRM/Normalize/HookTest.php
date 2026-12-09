@@ -72,6 +72,30 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $this->assertEquals(1, $phone['phone_type_id']);
   }
 
+  /**
+   * Updates without a phone type, or without a number.
+   */
+  public function testPhoneUpdates(): void {
+    $contactId = $this->createIndividual();
+    $id = civicrm_api3('Phone', 'create', ['contact_id' => $contactId, 'phone' => '0664 1234567', 'phone_type_id' => 'Fax'])['id'];
+
+    Phone::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('is_primary', TRUE)
+      ->execute();
+    $phone = Phone::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
+    $this->assertSame('+43 664 1234567', $phone['phone']);
+    $this->assertEquals(2, $phone['phone_type_id']);
+
+    Phone::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('phone', '0049 30 1234567')
+      ->execute();
+    $phone = Phone::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
+    $this->assertSame('+49 30 1234567', $phone['phone']);
+    $this->assertEquals(1, $phone['phone_type_id']);
+  }
+
   public function testInvalidPhoneIsSavedAsEntered(): void {
     $contactId = $this->createIndividual();
     $id = civicrm_api3('Phone', 'create', [
@@ -82,6 +106,13 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $phone = civicrm_api3('Phone', 'getsingle', ['id' => $id]);
     $this->assertSame('436641234567', $phone['phone']);
     $this->assertEquals(1, $phone['phone_type_id']);
+  }
+
+  public function testPhoneCanBeDeleted(): void {
+    $contactId = $this->createIndividual();
+    $id = civicrm_api3('Phone', 'create', ['contact_id' => $contactId, 'phone' => '0664 1234567', 'phone_type_id' => 'Mobile'])['id'];
+    Phone::delete(FALSE)->addWhere('id', '=', $id)->execute();
+    $this->assertCount(0, Phone::get(FALSE)->addWhere('id', '=', $id)->execute());
   }
 
   public function testAddressWithInvalidPostalCode(): void {

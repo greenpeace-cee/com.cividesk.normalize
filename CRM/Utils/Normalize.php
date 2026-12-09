@@ -189,7 +189,7 @@ class CRM_Utils_Normalize {
     if (empty($phone)) {
       return false;
     }
-    $input = $phone['phone'];
+    $input = $phone['phone'] ?? NULL;
     if (empty($input)) {
       return FALSE;
     } // Should not be empty
@@ -218,7 +218,7 @@ class CRM_Utils_Normalize {
       }
     }
     // Get phone number type and map to CiviCRM types
-    $numberType = CRM_Utils_Normalize::mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id']);
+    $numberType = CRM_Utils_Normalize::mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id'] ?? NULL);
     if ($numberType) {
       $phone['phone_type_id'] = $numberType;
     };

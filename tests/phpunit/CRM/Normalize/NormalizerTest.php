@@ -177,6 +177,7 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     return [
       'new instance, phone type 1' => [FALSE, ['phone_type_id' => 1, 'phone' => '+43664 1234567']],
       'singleton, phone type NULL' => [TRUE, ['phone' => '+436641234567', 'phone_type_id' => NULL]],
+      'singleton, number only' => [TRUE, ['phone' => '+436641234567']],
     ];
   }
 
