@@ -23,7 +23,6 @@ Phone numbers without a country code belong to the default country of the locali
 
 * `PhoneNumber.parse` (API4): parses a phone number (`phone`) for a region (`region`, default: the default country). Returns whether it is valid, its E.164, international and national formats, its type, and the number as normalize would save it. Other extensions use this instead of calling libphonenumber themselves.
 * `Contact.normalizerange` (API3): normalizes the contacts with IDs from `from_contact_id` to `to_contact_id`, with their phones and addresses, `batch_size` contacts at a time. Returns one value per changed field (`contact_id`, `entity`, `id`, `field`, `old`, `new`). With `dry_run`, nothing is saved. Needs "administer CiviCRM".
-* `Contact.normalize` (API3): returns the contacts in `values` with normalized names, without saving them.
 
 ## Development
 

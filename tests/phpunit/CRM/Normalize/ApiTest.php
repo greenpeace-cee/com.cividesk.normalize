@@ -6,24 +6,11 @@ use Civi\Api4\Phone;
 use Civi\Test\TransactionalInterface;
 
 /**
- * API3 Contact.normalize and Contact.normalizerange.
+ * API3 Contact.normalizerange.
  *
  * @group headless
  */
 class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase implements TransactionalInterface {
-
-  public function testNormalizeReturnsNormalizedNames(): void {
-    $result = civicrm_api3('Contact', 'normalize', [
-      'values' => [
-        ['contact_type' => 'Individual', 'first_name' => 'jean-pierre', 'last_name' => 'DE castignac'],
-        ['contact_type' => 'Organization', 'organization_name' => 'acme inc.'],
-      ],
-    ]);
-    $this->assertSame([
-      ['contact_type' => 'Individual', 'first_name' => 'Jean-Pierre', 'last_name' => 'de Castignac'],
-      ['contact_type' => 'Organization', 'organization_name' => 'Acme Inc.'],
-    ], $result['values']);
-  }
 
   /**
    * A contact whose name, phone and address were saved before normalization
