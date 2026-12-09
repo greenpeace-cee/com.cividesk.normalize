@@ -211,8 +211,9 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
 
     CRM_Utils_Normalize::setSetting(array('contact' => 0, 'phone' => 0, 'address' => 0), 'normalization_stats');
 
-    for ($startId = $fromContactId; $startId <= $toContactId; $startId += $batchSize) {
-      $endId = $startId + $batchSize - 1;
+    $toContactId = (int) $toContactId;
+    for ($startId = (int) $fromContactId; $startId <= $toContactId; $startId += $batchSize) {
+      $endId = min($startId + $batchSize - 1, $toContactId);
       $title = ts('Normalizing contacts (%1 => %2)', array(1 => $startId, 2 => $endId));
 
       $task  = new CRM_Queue_Task(

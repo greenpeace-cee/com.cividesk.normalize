@@ -82,7 +82,7 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase {
     civicrm_api3('Contact', 'normalizerange', [
       'from_contact_id' => $contactId,
       'to_contact_id' => $contactId,
-      'batch_size' => 1,
+      'batch_size' => 10,
     ]);
 
     $contact = Contact::get(FALSE)->addWhere('id', '=', $contactId)->execute()->single();

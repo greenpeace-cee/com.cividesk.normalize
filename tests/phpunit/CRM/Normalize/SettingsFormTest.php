@@ -144,12 +144,10 @@ class CRM_Normalize_SettingsFormTest extends CRM_Normalize_Test_NormalizeTestCas
     }
     $runner = unserialize(reset($_SESSION['queueRunners']));
     $this->assertStringContainsString('state=done&log=1', $runner->onEndUrl);
-    // Current behaviour: the first start ID is the submitted string, and the
-    // last batch runs past to_contact_id.
     $this->assertSame([
-      ['10', 11, TRUE, self::LOG_FILE],
+      [10, 11, TRUE, self::LOG_FILE],
       [12, 13, TRUE, self::LOG_FILE],
-      [14, 15, TRUE, self::LOG_FILE],
+      [14, 14, TRUE, self::LOG_FILE],
     ], $tasks);
   }
 
