@@ -37,11 +37,7 @@ function normalize_civicrm_install() {
  * Implementation of hook_civicrm_enable
  */
 function normalize_civicrm_enable() {
-  // jump to the setup screen after enabling extension
-  $session = CRM_Core_Session::singleton();
-  $session->replaceUserContext(CRM_Utils_System::url('civicrm/admin/setting/reformat'));
-
-  return _normalize_civix_civicrm_enable();
+  _normalize_civix_civicrm_enable();
 }
 
 /**
@@ -64,13 +60,6 @@ function normalize_civicrm_pre( $op, $objectName, $objectId, &$objectRef ) {
 
   if (in_array($objectName, array('Individual','Organization','Household'))) {
     $normalize->normalize_contact($objectRef);
-    // for CiviCRM 4.2.2 & lower only
-    if (array_key_exists('phone', $objectRef) && is_array($objectRef['phone']))
-      foreach($objectRef['phone'] as &$phone)
-        $normalize->normalize_phone($phone);
-    if (array_key_exists('address', $objectRef) && is_array($objectRef['address']))
-      foreach($objectRef['address'] as &$address)
-        $normalize->normalize_address($address);
   } elseif ($objectName == 'Phone') {
     $normalize->normalize_phone($objectRef);
   } elseif ($objectName == 'Address') {
