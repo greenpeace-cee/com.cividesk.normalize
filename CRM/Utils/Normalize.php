@@ -18,6 +18,7 @@
  +--------------------------------------------------------------------------+
 */
 
+use libphonenumber\PhoneNumber;
 use libphonenumber\PhoneNumberUtil;
 use libphonenumber\PhoneNumberFormat;
 use libphonenumber\NumberParseException;
@@ -192,28 +193,19 @@ class CRM_Utils_Normalize {
       return FALSE;
     } // Should not be empty
 
-    $country = ($this->_country ? $this->_country : 'US');
+    $region = $this->getRegion();
     $phoneUtil = PhoneNumberUtil::getInstance();
     try {
-      $phoneProto = $phoneUtil->parse($input, $country);
+      $phoneProto = $phoneUtil->parse($input, $region);
     } catch (NumberParseException $e) {
       return FALSE;
     }
     if (!$phoneUtil->isValidNumber($phoneProto)) {
       return FALSE;
     }
-    if (CRM_Utils_Array::value('phone_IntlPrefix', $this->_settings)) // always give the international format
-    {
-      $phone['phone'] = $phoneUtil->format($phoneProto, PhoneNumberFormat::INTERNATIONAL);
-    }
-    elseif (CRM_Utils_Array::value('phone_normalize', $this->_settings)) // in-country for local, international for all others
-    {
-      if ($phoneProto->getCountryCode() == $phoneUtil->getCountryCodeForRegion($country)) {
-        $phone['phone'] = $phoneUtil->format($phoneProto, PhoneNumberFormat::NATIONAL);
-      }
-      else {
-        $phone['phone'] = $phoneUtil->format($phoneProto, PhoneNumberFormat::INTERNATIONAL);
-      }
+    $formatted = $this->formatPhone($phoneProto, $region);
+    if ($formatted !== NULL) {
+      $phone['phone'] = $formatted;
     }
     // Get phone number type and map to CiviCRM types
     $numberType = $this->mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id'] ?? NULL);
@@ -222,6 +214,37 @@ class CRM_Utils_Normalize {
     };
 
     return TRUE;
+  }
+
+  /**
+   * The region of numbers without a country code: the default country, or US
+   * if there is none.
+   */
+  public function getRegion(): string {
+    return $this->_country ?: 'US';
+  }
+
+  /**
+   * Formats a valid number as the phone settings ask for.
+   *
+   * @param \libphonenumber\PhoneNumber $number
+   * @param string $region
+   *   Numbers of this region are national numbers
+   * @return string|null
+   *   NULL if the settings don't format numbers
+   */
+  public function formatPhone(PhoneNumber $number, string $region): ?string {
+    $phoneUtil = PhoneNumberUtil::getInstance();
+    // Always the international format
+    if (!empty($this->_settings['phone_IntlPrefix'])) {
+      return $phoneUtil->format($number, PhoneNumberFormat::INTERNATIONAL);
+    }
+    // National format for the region, international for all others
+    if (!empty($this->_settings['phone_normalize'])) {
+      $local = $number->getCountryCode() == $phoneUtil->getCountryCodeForRegion($region);
+      return $phoneUtil->format($number, $local ? PhoneNumberFormat::NATIONAL : PhoneNumberFormat::INTERNATIONAL);
+    }
+    return NULL;
   }
 
   /**
