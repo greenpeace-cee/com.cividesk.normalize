@@ -94,7 +94,17 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase {
     $this->assertEquals(['contact' => 1, 'phone' => 1, 'address' => 1], CRM_Utils_Normalize::getSettings('normalization_stats'));
   }
 
-  public function testNormalizeRangeInBatches(): void {
+  public static function batchSizeProvider(): array {
+    return [
+      'whole number' => [2],
+      'fraction' => ['2.5'],
+    ];
+  }
+
+  /**
+   * @dataProvider batchSizeProvider
+   */
+  public function testNormalizeRangeInBatches($batchSize): void {
     $this->setSettings(['contact_FullFirst' => '0']);
     $ids = [];
     foreach (['anna', 'berta', 'clara'] as $name) {
@@ -105,7 +115,7 @@ class CRM_Normalize_ApiTest extends CRM_Normalize_Test_NormalizeTestCase {
     civicrm_api3('Contact', 'normalizerange', [
       'from_contact_id' => min($ids),
       'to_contact_id' => max($ids),
-      'batch_size' => 2,
+      'batch_size' => $batchSize,
     ]);
 
     $names = Contact::get(FALSE)->addWhere('id', 'IN', $ids)->addOrderBy('id')->execute()->column('first_name');

@@ -150,6 +150,14 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
       if (empty($fields['batch_size'])) {
         $errors['batch_size'] = ts("Please enter Batch Size.");
       }
+      foreach (['from_contact_id', 'to_contact_id', 'batch_size'] as $field) {
+        if (empty($errors[$field]) && !CRM_Utils_Rule::positiveInteger($fields[$field])) {
+          $errors[$field] = ts('Please enter a positive whole number.');
+        }
+      }
+      if (empty($errors) && $fields['from_contact_id'] > $fields['to_contact_id']) {
+        $errors['to_contact_id'] = ts("The last contact ID can't be less than the start contact ID.");
+      }
     }
 
     return empty($errors) ? TRUE : $errors;
@@ -212,6 +220,7 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
     CRM_Utils_Normalize::setSetting(array('contact' => 0, 'phone' => 0, 'address' => 0), 'normalization_stats');
 
     $toContactId = (int) $toContactId;
+    $batchSize = max(1, (int) $batchSize);
     for ($startId = (int) $fromContactId; $startId <= $toContactId; $startId += $batchSize) {
       $endId = min($startId + $batchSize - 1, $toContactId);
       $title = ts('Normalizing contacts (%1 => %2)', array(1 => $startId, 2 => $endId));

@@ -93,8 +93,27 @@ class CRM_Normalize_SettingsFormTest extends CRM_Normalize_Test_NormalizeTestCas
     ], array_intersect_key(CRM_Utils_Normalize::getSettings(), self::DEFAULT_SETTINGS));
   }
 
-  public function testPerformNormalizationNeedsRangeAndBatchSize(): void {
-    $wrapper = $this->getTestForm(CRM_Admin_Form_Setting_Normalize::class, [
+  public static function invalidRangeProvider(): array {
+    $missing = [
+      'from_contact_id' => 'Please enter start contact id.',
+      'to_contact_id' => 'Please enter last contact id.',
+      'batch_size' => 'Please enter Batch Size.',
+    ];
+    $notWhole = 'Please enter a positive whole number.';
+    return [
+      'nothing entered' => [[], $missing],
+      'negative batch size' => [['from_contact_id' => '1', 'to_contact_id' => '5', 'batch_size' => '-1'], ['batch_size' => $notWhole]],
+      'fractional batch size' => [['from_contact_id' => '1', 'to_contact_id' => '5', 'batch_size' => '2.5'], ['batch_size' => $notWhole]],
+      'letters' => [['from_contact_id' => 'abc', 'to_contact_id' => '5x', 'batch_size' => '2'], ['from_contact_id' => $notWhole, 'to_contact_id' => $notWhole]],
+      'reversed range' => [['from_contact_id' => '14', 'to_contact_id' => '10', 'batch_size' => '2'], ['to_contact_id' => "The last contact ID can't be less than the start contact ID."]],
+    ];
+  }
+
+  /**
+   * @dataProvider invalidRangeProvider
+   */
+  public function testPerformNormalizationNeedsValidRange(array $values, array $expectedErrors): void {
+    $wrapper = $this->getTestForm(CRM_Admin_Form_Setting_Normalize::class, $values + [
       'contact_FullFirst' => '1',
       '_qf_Normalize_submit' => 'Perform Normalization',
     ])->processForm(FormWrapper::VALIDATED);
@@ -102,9 +121,9 @@ class CRM_Normalize_SettingsFormTest extends CRM_Normalize_Test_NormalizeTestCas
       return $this->form;
     }, $wrapper, FormWrapper::class)();
 
-    $this->assertSame('Please enter start contact id.', $form->getElementError('from_contact_id'));
-    $this->assertSame('Please enter last contact id.', $form->getElementError('to_contact_id'));
-    $this->assertSame('Please enter Batch Size.', $form->getElementError('batch_size'));
+    foreach (['from_contact_id', 'to_contact_id', 'batch_size'] as $field) {
+      $this->assertSame($expectedErrors[$field] ?? NULL, $form->getElementError($field), $field);
+    }
     $this->assertNull(CRM_Utils_Normalize::getSettings('normalization_stats'));
   }
 
