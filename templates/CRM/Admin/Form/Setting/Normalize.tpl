@@ -72,15 +72,6 @@
   </fieldset>
   <fieldset>
     <legend>{ts}Apply{/ts}</legend>
-    <div style="display:none;" class="crm-block crm-content-block crm-discount-view-form-block">
-      <table class="form-layout-compressed">
-        <tr class="crm-cividesk-normalize-form-block">
-          <td class="label">{ts}Contacts{/ts}</td>
-          <td>{ts}From:{/ts} #{$form.contact_from.html}{ts}To:{/ts}
-            #{$form.contact_to.html}{$form.contact_apply.html}</td>
-        </tr>
-      </table>
-    </div>
 
     {* Normalize processing form*}
     <div>
@@ -117,7 +108,7 @@
             </td>
             <td>{$form.log_file.html}</td>
           </tr>
-          {if $smarty.get.state eq 'done'}
+          {if $normalizationDone}
           <tr class="crm-cividesk-normalize-form-block">
               <td colspan="2">
               <div class="help">

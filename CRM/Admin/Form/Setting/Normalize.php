@@ -43,10 +43,9 @@ class CRM_Admin_Form_Setting_Normalize extends CRM_Admin_Form_Setting {
     }
 
     $state = CRM_Utils_Request::retrieve('state', 'String', CRM_Core_DAO::$_nullObject, FALSE, 'tmp', 'GET');
-    if ($state == 'done') {
-      $stats = $this->_settings['normalization_stats'];
-      $this->assign('stats', $stats);
-    }
+    $this->assign('normalizationDone', $state == 'done');
+    $this->assign('stats', $state == 'done' ? $this->_settings['normalization_stats'] : NULL);
+    $this->assign('normalizeLog', 0);
     $log = CRM_Utils_Request::retrieve('log', 'String', CRM_Core_DAO::$_nullObject, FALSE, 'tmp', 'GET');
     if ($log == '1') {
       if (CRM_Utils_Normalize::logFileExists(self::LOG_FILE)) {

@@ -201,7 +201,7 @@ class CRM_Normalize_SettingsFormTest extends CRM_Normalize_Test_NormalizeTestCas
     $_SERVER['REQUEST_URI'] = '/' . self::PATH . '?reset=1' . ($query ? "&$query" : '');
     ob_start();
     try {
-      CRM_Core_Invoke::invoke(explode('/', self::PATH));
+      CRM_Core_Invoke::_invoke(explode('/', self::PATH));
     }
     finally {
       $html = ob_get_clean();
