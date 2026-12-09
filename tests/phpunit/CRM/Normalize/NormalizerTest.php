@@ -195,6 +195,15 @@ class CRM_Normalize_NormalizerTest extends CRM_Normalize_Test_NormalizeTestCase 
     $this->assertEquals(7, $ambiguous['phone_type_id']);
   }
 
+  /**
+   * Only numbers that can be a landline or a mobile need the stored type.
+   */
+  public function testStoredPhoneTypeOnlyForAmbiguousNumbers(): void {
+    $phone = ['id' => 1, 'phone' => '0800 123456'];
+    $this->assertTrue((new CRM_Utils_Normalize())->normalize_phone($phone));
+    $this->assertArrayNotHasKey('phone_type_id', $phone);
+  }
+
   public function testPhoneWithoutDefaultCountryIsReadAsUs(): void {
     $normalizer = new CRM_Utils_Normalize();
     \Closure::bind(function () {

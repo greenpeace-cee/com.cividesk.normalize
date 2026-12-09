@@ -122,6 +122,14 @@ class CRM_Normalize_HookTest extends CRM_Normalize_Test_NormalizeTestCase implem
     $phone = Phone::get(FALSE)->addWhere('id', '=', $id)->execute()->single();
     $this->assertSame('+49 30 1234567', $phone['phone']);
     $this->assertEquals(1, $phone['phone_type_id']);
+
+    // A number that can be a landline or a mobile keeps the stored type
+    $id = civicrm_api3('Phone', 'create', ['contact_id' => $contactId, 'phone' => '+1 202 555 0100', 'phone_type_id' => 'Mobile'])['id'];
+    Phone::update(FALSE)
+      ->addWhere('id', '=', $id)
+      ->addValue('phone', '+1 202 555 0199')
+      ->execute();
+    $this->assertEquals(2, Phone::get(FALSE)->addWhere('id', '=', $id)->execute()->single()['phone_type_id']);
   }
 
   public function testInvalidPhoneIsSavedAsEntered(): void {

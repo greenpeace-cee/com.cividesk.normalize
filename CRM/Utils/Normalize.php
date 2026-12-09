@@ -21,6 +21,7 @@
 use libphonenumber\PhoneNumber;
 use libphonenumber\PhoneNumberUtil;
 use libphonenumber\PhoneNumberFormat;
+use libphonenumber\PhoneNumberType;
 use libphonenumber\NumberParseException;
 
 class CRM_Utils_Normalize {
@@ -202,7 +203,9 @@ class CRM_Utils_Normalize {
    * type from the number type.
    *
    * @param array $phone
-   *   With the number in "phone" and optionally "phone_type_id"
+   *   With the number in "phone" and optionally "phone_type_id". With an "id"
+   *   but no "phone_type_id", a number that can be a landline or a mobile
+   *   keeps the stored type.
    * @return bool
    *   TRUE if the number is valid
    */
@@ -230,8 +233,13 @@ class CRM_Utils_Normalize {
     if ($formatted !== NULL) {
       $phone['phone'] = $formatted;
     }
-    // Get phone number type and map to CiviCRM types
-    $numberType = $this->mapPhoneNumberTypeToCivi($phoneUtil->getNumberType($phoneProto), $phone['phone_type_id'] ?? NULL);
+    $type = $phoneUtil->getNumberType($phoneProto);
+    $currentType = $phone['phone_type_id'] ?? NULL;
+    // Updates without a phone type keep the stored one where the number allows it
+    if ($type === PhoneNumberType::FIXED_LINE_OR_MOBILE && !array_key_exists('phone_type_id', $phone) && !empty($phone['id'])) {
+      $currentType = CRM_Core_DAO::getFieldValue('CRM_Core_DAO_Phone', $phone['id'], 'phone_type_id', 'id', TRUE);
+    }
+    $numberType = $this->mapPhoneNumberTypeToCivi($type, $currentType);
     if ($numberType) {
       $phone['phone_type_id'] = $numberType;
     }
